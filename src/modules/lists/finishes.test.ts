@@ -23,6 +23,8 @@ describe("finishedNotice", () => {
     expect(finishedNotice("Stalker", "movie", false)).toBe("“Stalker” izlediklerine eklendi.");
     expect(finishedNotice("Usta ile Margarita", "book", true)).toBe("“Usta ile Margarita” okuduklarına eklendi ve listeden çıkarıldı.");
     expect(finishedNotice("Serial", "podcast", false)).toBe("“Serial” dinlediklerine eklendi.");
+    expect(finishedNotice("Gülümse", "album", true)).toBe("“Gülümse” dinlediklerine eklendi ve listeden çıkarıldı.");
+    expect(finishedNotice("Senden Daha Güzel", "song", false)).toBe("“Senden Daha Güzel” dinlediklerine eklendi.");
     expect(finishedNotice("Bir şey", "other", false)).toBe("“Bir şey” bitirdiklerine eklendi.");
   });
 });

@@ -74,6 +74,11 @@ Rules that keep this codebase working:
 - Name media items with `formatTitle` / `MediaTitle` (`src/modules/media/titles.ts`): original first, Turkish in
   parentheses, season last ("Lost · 2. Sezon"). Select `...titleColumns` (`src/modules/media/columns.ts`) wherever
   a name is shown. A season of a series is its own catalog item (`season_number`, TMDB id `tv:<id>:s<n>`).
+- Music is two media types, `album` (EPs and singles too, under Apple's "… - EP" / "… - Single" names) and `song`, from
+  Apple Music (`apple-music.ts`, ids `album:<id>` / `song:<id>`). Where they play comes from `listenLinks`
+  (`src/modules/media/music.ts`): Apple Music's page, and searches on Spotify and YouTube Music (their APIs are not used);
+  show `ListenLinks` where other items show their source link. A new media type also needs its words in the per-type
+  maps (`progressLabel`, `typeNoun`, `pickVerbs`, `finishedNotice`, `inProgressLabel`).
 - Nothing may widen the page on a phone. A grid that sets its columns at a breakpoint starts from `grid-cols-1`, and a
   sidebar layout's main column is `minmax(0,1fr)`: an implicit or plain `1fr` column grows to its widest unbreakable
   line (a `truncate`d title, a pasted link). Long words break by default (`overflow-wrap` on `body`), except in a box

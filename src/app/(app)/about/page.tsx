@@ -54,7 +54,7 @@ export default function AboutPage() {
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Hakkında</h1>
         <p className="text-muted-foreground">
           Claquette, arkadaş gruplarının birlikte okuduğu kitapları, izlediği film ve dizileri takip ettiği ticari olmayan
-          bir uygulama. Kitap, film ve dizi bilgilerini aşağıdaki ücretsiz servislerden alıyor. Bu sayfa hangi bilginin
+          bir uygulama. Kitap, film, dizi, müzik ve podcast bilgilerini aşağıdaki ücretsiz servislerden alıyor. Bu sayfa hangi bilginin
           nereden geldiğini ve verilerin nereye gittiğini anlatıyor.
         </p>
       </header>
@@ -95,6 +95,14 @@ export default function AboutPage() {
             <p>Podcast bilgileri ve kapakları, Apple&apos;ın iTunes Search API&apos;sinden. Her podcast Apple Podcasts&apos;taki sayfasına bağlanır.</p>
             <p>Apple Podcasts, Apple Inc.&apos;in ticari markasıdır.</p>
           </Source>
+
+          <Source name="Apple Music" href="https://music.apple.com">
+            <p>
+              Albüm, EP, single ve şarkı bilgileri ve kapakları, Apple&apos;ın iTunes Search API&apos;sinden. Her albüm ve şarkı
+              Apple Music&apos;teki sayfasına bağlanır.
+            </p>
+            <p>Apple Music, Apple Inc.&apos;in ticari markasıdır.</p>
+          </Source>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
           Afiş, kapak ve açıklamaların hakları sahiplerine aittir. Elle eklenen içerik ve görsel adresleri kullanıcılardan gelir.
@@ -113,6 +121,11 @@ export default function AboutPage() {
             <span className="text-foreground">Kapaklar ve afişler:</span> görseller tarayıcın tarafından doğrudan servislerin
             sunucularından yüklenir (image.tmdb.org, books.google.com, covers.openlibrary.org, Apple). Bu sunucular görseli isteyen
             IP adresini görebilir.
+          </li>
+          <li>
+            <span className="text-foreground">Dinleme bağlantıları:</span> albüm ve şarkılardaki Spotify ve YouTube Music
+            bağlantıları o serviste sanatçıyı ve adı arar. Tıklayınca bu arama o servise gider; tıklamadıkça hiçbir şey
+            gönderilmez ve bu servislerden veri alınmaz. Spotify ve YouTube Music sahiplerinin ticari markalarıdır.
           </li>
           <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle

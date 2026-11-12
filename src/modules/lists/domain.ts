@@ -17,7 +17,18 @@ export function isSameItemSet(current: readonly string[], requested: readonly st
   return requested.every((id) => known.has(id));
 }
 
-const NOUNS: Record<string, string> = { book: "kitap", movie: "film", tv: "dizi", podcast: "podcast", game: "oyun" };
+const NOUNS: Record<string, string> = {
+  book: "kitap",
+  movie: "film",
+  tv: "dizi",
+  album: "albüm",
+  song: "şarkı",
+  podcast: "podcast",
+  game: "oyun",
+};
+
+/** How an item of the type is counted and called: "film", "albüm"; null for types without a word. */
+export const typeNoun = (mediaType: string): string | null => NOUNS[mediaType] ?? null;
 
 /** "10 film", "3 kitap · 2 film"; mixed lists with many types simply count items. */
 export function describeItemCounts(counts: readonly { mediaType: string; total: number }[]): string {

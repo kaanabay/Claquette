@@ -39,11 +39,17 @@ Kitap bilgileri ve kapakları, Internet Archive'ın açık kütüphanesinden gel
 
 ### Apple iTunes Search API
 
-Podcast bilgileri ve kapakları buradan gelir.
+Podcast, albüm ve şarkı bilgileri ve kapakları buradan gelir.
 
 - Koşullar: [Search API](https://performance-partners.apple.com/search-api).
-- Apple Podcasts, Apple Inc.'in ticari markasıdır.
-- Her podcast, Apple Podcasts'taki sayfasına bağlanır.
+- Apple Podcasts ve Apple Music, Apple Inc.'in ticari markalarıdır.
+- Her podcast Apple Podcasts'taki, her albüm ve şarkı Apple Music'teki sayfasına bağlanır.
+
+### Spotify ve YouTube Music
+
+Albüm ve şarkılarda bu servislerde sanatçıyla adı arayan bağlantılar var. API'leri kullanılmaz, onlardan veri alınmaz;
+bağlantıya tıklanana kadar onlara bir şey gönderilmez. Spotify, Spotify AB'nin; YouTube Music, Google LLC'nin ticari
+markasıdır.
 
 ### İçerik
 

@@ -37,7 +37,15 @@ export function activityKind(type: string, data: Record<string, unknown>): Activ
 }
 
 // What someone else is doing with an item now, in the third person ("İzliyor", "Okuyor").
-const IN_PROGRESS: Record<string, string> = { book: "Okuyor", movie: "İzliyor", tv: "İzliyor", podcast: "Dinliyor", game: "Oynuyor" };
+const IN_PROGRESS: Record<string, string> = {
+  book: "Okuyor",
+  movie: "İzliyor",
+  tv: "İzliyor",
+  album: "Dinliyor",
+  song: "Dinliyor",
+  podcast: "Dinliyor",
+  game: "Oynuyor",
+};
 export const inProgressLabel = (mediaType: string) => IN_PROGRESS[mediaType] ?? "Devam ediyor";
 
 /** How many items of each type, most first: "Bu yıl 12 film · 3 kitap bitirdi". */

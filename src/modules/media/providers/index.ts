@@ -1,4 +1,5 @@
 import "server-only";
+import { appleMusicProvider } from "./apple-music";
 import { googleBooksProvider } from "./google-books";
 import { itunesProvider } from "./itunes";
 import { titleFold } from "./matching";
@@ -9,7 +10,7 @@ import type { MediaProvider, MediaSearchResult, PersonRef, PersonResult } from "
 export type { MediaDetails, MediaProvider, MediaSearchResult, PersonRef, PersonResult, SeasonOption } from "./types";
 
 /** Order matters: results are listed provider by provider. */
-export const PROVIDERS: readonly MediaProvider[] = [tmdbProvider, googleBooksProvider, openLibraryProvider, itunesProvider];
+export const PROVIDERS: readonly MediaProvider[] = [tmdbProvider, googleBooksProvider, openLibraryProvider, itunesProvider, appleMusicProvider];
 
 export function getProvider(id: string): MediaProvider | undefined {
   return PROVIDERS.find((provider) => provider.id === id);

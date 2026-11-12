@@ -16,6 +16,8 @@ const TYPE_LABELS: Record<string, Partial<Record<ProgressStatus, string>>> = {
   book: { in_progress: "Okuyorum", completed: "Okudum", skipped: "Okumayacağım" },
   movie: { in_progress: "İzliyorum", completed: "İzledim", skipped: "İzlemeyeceğim" },
   tv: { in_progress: "İzliyorum", completed: "İzledim", skipped: "İzlemeyeceğim" },
+  album: { in_progress: "Dinliyorum", completed: "Dinledim", skipped: "Dinlemeyeceğim" },
+  song: { in_progress: "Dinliyorum", completed: "Dinledim", skipped: "Dinlemeyeceğim" },
   podcast: { in_progress: "Dinliyorum", completed: "Dinledim", skipped: "Dinlemeyeceğim" },
   game: { in_progress: "Oynuyorum", skipped: "Oynamayacağım" },
 };

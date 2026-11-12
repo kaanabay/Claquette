@@ -32,6 +32,12 @@ describe("describeItemCounts", () => {
         { mediaType: "book", total: 3 },
       ]),
     ).toBe("3 kitap · 2 film");
+    expect(
+      describeItemCounts([
+        { mediaType: "song", total: 12 },
+        { mediaType: "album", total: 3 },
+      ]),
+    ).toBe("12 şarkı · 3 albüm");
   });
 
   it("merges unknown types and falls back to a plain count", () => {

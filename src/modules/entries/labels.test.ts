@@ -24,6 +24,8 @@ describe("progressLabel", () => {
     expect(progressLabel("skipped", "tv")).toBe("İzlemeyeceğim");
     expect(progressLabel("skipped", "book")).toBe("Okumayacağım");
     expect(progressLabel("skipped", "other")).toBe("Pas geçiyorum");
+    expect(progressLabel("completed", "album")).toBe("Dinledim");
+    expect(progressLabel("skipped", "song")).toBe("Dinlemeyeceğim");
     expect(progressLabel("dropped", "book")).toBe("Yarım bıraktım");
   });
 });

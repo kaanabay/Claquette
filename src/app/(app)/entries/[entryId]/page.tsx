@@ -23,8 +23,10 @@ import { OFF_ROUND } from "@/modules/entries/placement";
 import { PersonLink } from "@/modules/people/components/person-link";
 import { getEntryPage } from "@/modules/entries/queries";
 import { listPeople } from "@/modules/entries/tracking";
+import { ListenLinks } from "@/modules/media/components/listen-links";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
+import { formatDuration, isMusic } from "@/modules/media/music";
 import { formatTitle, nativeTitle } from "@/modules/media/titles";
 
 export const metadata: Metadata = { title: "Öge" };
@@ -34,6 +36,7 @@ const SOURCE_LABELS: Record<string, string> = {
   google_books: "Google Books",
   open_library: "Open Library",
   itunes: "Apple Podcasts",
+  apple_music: "Apple Music",
 };
 
 export default function EntryPage({ params }: PageProps<"/entries/[entryId]">) {
@@ -67,6 +70,9 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
     media.metadata.pageCount ? `${media.metadata.pageCount} sayfa` : null,
     media.metadata.seasons ? `${media.metadata.seasons} sezon` : null,
     media.metadata.episodes ? `${media.metadata.episodes} bölüm` : null,
+    media.metadata.tracks ? `${media.metadata.tracks} şarkı` : null,
+    media.metadata.durationSeconds ? formatDuration(media.metadata.durationSeconds) : null,
+    media.metadata.album ? `Albüm: ${media.metadata.album}` : null,
     media.metadata.publisher ?? null,
   ].filter(Boolean);
   const genres = media.metadata.genres?.slice(0, 4) ?? [];
@@ -107,7 +113,10 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
           {media.description ? (
             <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{media.description}</p>
           ) : null}
-          {media.externalUrl ? (
+          {isMusic(media.mediaType) ? (
+            // Apple Music is among them: an album's or a song's source is where it is played.
+            <ListenLinks media={media} className="text-sm" />
+          ) : media.externalUrl ? (
             <a
               href={media.externalUrl}
               target="_blank"

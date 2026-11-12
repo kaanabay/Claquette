@@ -2,6 +2,7 @@
 // (server and browser); the dialog lives in components/random-pick.tsx.
 
 import type { Titled } from "@/modules/media/titles";
+import { typeNoun } from "./domain";
 
 /** Something the pick may land on: a list item nobody asked to be skipped, and where it lives. */
 export type PickCandidate = {
@@ -23,6 +24,8 @@ const VERBS: Record<string, PickVerbs> = {
   movie: { acc: "izlemeni", imp: "izle", must: "izlemelisin" },
   tv: { acc: "izlemeni", imp: "izle", must: "izlemelisin" },
   book: { acc: "okumanı", imp: "oku", must: "okumalısın" },
+  album: { acc: "dinlemeni", imp: "dinle", must: "dinlemelisin" },
+  song: { acc: "dinlemeni", imp: "dinle", must: "dinlemelisin" },
   podcast: { acc: "dinlemeni", imp: "dinle", must: "dinlemelisin" },
   game: { acc: "oynamanı", imp: "oyna", must: "oynamalısın" },
 };
@@ -110,14 +113,12 @@ export function pickLine(mediaType: string, random: () => number, avoid?: number
   return { index, text: PICK_LINES[index](pickVerbs(mediaType)) };
 }
 
-const NOUNS: Record<string, string> = { book: "kitap", movie: "film", tv: "dizi", podcast: "podcast", game: "oyun" };
-
 /** The button: "Bana bir şey seç", or "Bana bir film seç" while the page shows only films. */
-export const pickButtonLabel = (mediaType: string | null) => `Bana bir ${mediaType ? (NOUNS[mediaType] ?? "öge") : "şey"} seç`;
+export const pickButtonLabel = (mediaType: string | null) => `Bana bir ${mediaType ? (typeNoun(mediaType) ?? "öge") : "şey"} seç`;
 
 /** When there is nothing to pick: nothing of that kind at all, or everything finished already. */
 export function emptyPickMessage(mediaType: string | null, total: number, scope: "list" | "all"): string {
   const where = scope === "list" ? "Bu listede" : "Listelerinde";
   if (total > 0) return "Hepsini bitirmişsin, seçecek bir şey kalmadı. 🎉";
-  return mediaType ? `${where} hiç ${NOUNS[mediaType] ?? "öge"} yok.` : `${where} henüz öge yok.`;
+  return mediaType ? `${where} hiç ${typeNoun(mediaType) ?? "öge"} yok.` : `${where} henüz öge yok.`;
 }

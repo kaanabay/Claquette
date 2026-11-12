@@ -3,8 +3,10 @@ import { ShowMore } from "@/components/fold";
 import { FilterItem } from "@/components/item-filter";
 import { EmptyState } from "@/components/ui/misc";
 import { formatShortDate } from "@/lib/short-date";
+import { ListenLinks } from "@/modules/media/components/listen-links";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { mediaFilterKey } from "@/modules/media/filter-key";
+import { isMusic } from "@/modules/media/music";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatTitle, nativeTitle } from "@/modules/media/titles";
 import type { ListPageData } from "../queries";
@@ -41,7 +43,9 @@ export function ListView({ items, isRanked, manual }: { items: ListPageData["ite
                   <CalendarDays className="size-3" /> {formatShortDate(item.addedAt)}
                 </p>
                 {item.note ? <p className="mt-1 whitespace-pre-wrap text-sm italic text-muted-foreground">“{item.note}”</p> : null}
-                {item.media.externalUrl ? (
+                {isMusic(item.media.mediaType) ? (
+                  <ListenLinks media={item.media} className="mt-1 text-xs" />
+                ) : item.media.externalUrl ? (
                   <a
                     href={item.media.externalUrl}
                     target="_blank"

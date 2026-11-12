@@ -17,6 +17,8 @@ export type MediaSearchResult = {
   hasSeasons?: boolean;
   /** How many editions of the same book this row stands for. */
   editions?: number;
+  /** More to tell the row apart, shown after the creators: a song's album, an album's track count. */
+  detail?: string | null;
 };
 
 /** What a person is known for; decides which of their credits are listed. */

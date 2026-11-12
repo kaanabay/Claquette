@@ -276,5 +276,5 @@ erDiagram
 | Üçüncü arkadaş katıldı | Davetle gruba girer, liste sayfasında "Listeye katıl"; bir sonraki turdan itibaren rotasyonda |
 | Aynı kişilerle ayrı bir grup (ör. iş arkadaşları) | Yeni grup; kişi birden fazla grupta olabilir |
 | "Okunuyor" ya da "Ertelendi" adımı | Grup sayfası → Durum akışları → Yeni akış |
-| Çizgi roman türü | `INSERT INTO media_types (slug, label, icon, creator_label, sort_order) VALUES ('comic', 'Çizgi roman', '🦸', 'Yazar', 7);` |
+| Çizgi roman türü | `INSERT INTO media_types (slug, label, icon, creator_label, sort_order) VALUES ('comic', 'Çizgi roman', '🦸', 'Yazar', 9);` |
 | Oyunlar için otomatik veri (RAWG/IGDB) | Yeni bir `MediaProvider` dosyası; şema değişmez |

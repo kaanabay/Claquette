@@ -9,8 +9,10 @@ import { highlight } from "@/components/ui/highlight";
 import { Modal } from "@/components/ui/modal";
 import type { FilterKey } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
+import { ListenLinks } from "@/modules/media/components/listen-links";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
+import { isMusic } from "@/modules/media/music";
 import { formatTitle } from "@/modules/media/titles";
 import { ALONE_LINE, drawPick, emptyPickMessage, pickButtonLabel, pickLine, SPIN_LINES, type PickCandidate } from "../random-pick";
 
@@ -28,6 +30,8 @@ const CONFETTI: Record<string, string[]> = {
   movie: ["🎬", "🍿", "⭐", "✨"],
   tv: ["📺", "🍿", "⭐", "✨"],
   book: ["📚", "🔖", "⭐", "✨"],
+  album: ["💿", "🎶", "⭐", "✨"],
+  song: ["🎵", "🎶", "🎤", "✨"],
   podcast: ["🎧", "🎙️", "⭐", "✨"],
 };
 
@@ -205,12 +209,14 @@ function PickStage({
                 <ListChecks /> Listede göster
               </Link>
             )}
-            {phase.pick.externalUrl ? (
+            {phase.pick.externalUrl && !isMusic(phase.pick.media.mediaType) ? (
               <a href={phase.pick.externalUrl} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "ghost" })}>
                 <ExternalLink /> Kaynakta aç
               </a>
             ) : null}
           </div>
+          {/* An album or a song: where to put it on right away. */}
+          <ListenLinks media={{ ...phase.pick.media, externalUrl: phase.pick.externalUrl }} className="justify-center text-sm" />
         </div>
       ) : null}
 

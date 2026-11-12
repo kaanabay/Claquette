@@ -79,7 +79,7 @@ function readme(data: AccountData): string {
     "- veriler.json: hepsi, programların okuyabileceği biçimde.",
     "",
     "İsimler \"Özgün ad (Türkçe ad)\" biçiminde; tarihler Türkiye saatine göre.",
-    "Film ve dizi bilgileri TMDB'den, kitap bilgileri Google Books ve Open Library'den, podcast bilgileri Apple Podcasts'ten gelir.",
+    "Film ve dizi bilgileri TMDB'den, kitap bilgileri Google Books ve Open Library'den, podcast bilgileri Apple Podcasts'ten, albüm ve şarkı bilgileri Apple Music'ten gelir.",
   ].join("\n")}\n`;
 }
 

@@ -38,9 +38,15 @@ const PERSON_KINDS: Record<PersonResult["kind"], string> = {
 };
 const WORKS_LABELS: Record<string, string> = { movie: "Filmleri", tv: "Dizileri", book: "Kitapları" };
 
-/** "1979 · İz Sürücü · Andrei Tarkovsky · 3 baskı" under a result. */
+/** "1979 · İz Sürücü · Andrei Tarkovsky · 3 baskı" under a result; "2009 · Duman · Duman II" under a song. */
 const resultMeta = (result: MediaSearchResult) =>
-  [result.year, nativeTitle(result), result.creators.slice(0, 2).join(", "), result.editions && result.editions > 1 ? `${result.editions} baskı` : null]
+  [
+    result.year,
+    nativeTitle(result),
+    result.creators.slice(0, 2).join(", "),
+    result.detail,
+    result.editions && result.editions > 1 ? `${result.editions} baskı` : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -52,7 +58,7 @@ function pickFromResult(result: MediaSearchResult, icon: string): PickedItem {
     label: formatTitle(result),
     names: allTitles(result),
     seasonNumber: null,
-    meta: [result.year, result.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · "),
+    meta: [result.year, result.creators.slice(0, 2).join(", "), result.detail].filter(Boolean).join(" · "),
     imageUrl: result.imageUrl,
     icon,
     mediaType: result.mediaType,

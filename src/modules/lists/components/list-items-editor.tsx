@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { mediaFilterKey } from "@/modules/media/filter-key";
+import { listenLinks } from "@/modules/media/music";
 import { formatTitle } from "@/modules/media/titles";
 import type { SortKey } from "@/modules/media/sort";
 import {
@@ -169,7 +170,8 @@ function SortableRow({
     id: item.id,
     disabled: !draggable,
   });
-  const meta = [item.media.year, item.media.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+  // The type leads, as on the visitor's page: an album and its title song share a name.
+  const meta = [`${item.type.icon} ${item.type.label}`, item.media.year, item.media.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
 
   return (
     <li
@@ -338,7 +340,15 @@ function ItemMenu({ item, shareTargets }: { item: Item; shareTargets: ShareTarge
   const targets = shareTargets.filter(
     (target) => target.mediaTypes.length === 0 || target.mediaTypes.includes(item.media.mediaType),
   );
-  if (targets.length === 0 && !item.media.externalUrl) return null;
+  // An album or a song opens where it is played; anything else on its source's page.
+  const listen = listenLinks(item.media);
+  const external =
+    listen.length > 0
+      ? listen.map((link) => ({ href: link.href, label: link.hint }))
+      : item.media.externalUrl
+        ? [{ href: item.media.externalUrl, label: "Kaynakta aç" }]
+        : [];
+  if (targets.length === 0 && external.length === 0) return null;
   return (
     <Menu
       className="shrink-0"
@@ -363,19 +373,20 @@ function ItemMenu({ item, shareTargets }: { item: Item; shareTargets: ShareTarge
               </span>
             </Link>
           ))}
-          {item.media.externalUrl ? <hr className="my-1" /> : null}
+          {external.length > 0 ? <hr className="my-1" /> : null}
         </>
       ) : null}
-      {item.media.externalUrl ? (
+      {external.map((link) => (
         <a
-          href={item.media.externalUrl}
+          key={link.href}
+          href={link.href}
           target="_blank"
           rel="noreferrer"
           className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
         >
-          <ExternalLink className="size-3.5 text-muted-foreground" /> Kaynakta aç
+          <ExternalLink className="size-3.5 text-muted-foreground" /> {link.label}
         </a>
-      ) : null}
+      ))}
     </Menu>
   );
 }

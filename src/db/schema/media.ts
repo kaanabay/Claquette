@@ -13,6 +13,11 @@ export type MediaMetadata = {
   isbn?: string;
   publisher?: string;
   language?: string;
+  /** Albums: how many tracks. */
+  tracks?: number;
+  /** Songs: the album they come from, and how long they are. */
+  album?: string;
+  durationSeconds?: number;
   [key: string]: unknown;
 };
 

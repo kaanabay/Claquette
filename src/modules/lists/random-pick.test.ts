@@ -67,10 +67,19 @@ describe("labels", () => {
     expect(pickButtonLabel(null)).toBe("Bana bir şey seç");
     expect(pickButtonLabel("movie")).toBe("Bana bir film seç");
     expect(pickButtonLabel("tv")).toBe("Bana bir dizi seç");
+    expect(pickButtonLabel("album")).toBe("Bana bir albüm seç");
+    expect(pickButtonLabel("song")).toBe("Bana bir şarkı seç");
+    expect(pickButtonLabel("other")).toBe("Bana bir öge seç");
+  });
+
+  it("asks to listen to music", () => {
+    expect(pickVerbs("album")).toEqual(pickVerbs("podcast"));
+    expect(pickVerbs("song").acc).toBe("dinlemeni");
   });
 
   it("tells nothing-there from everything-finished", () => {
     expect(emptyPickMessage("tv", 0, "all")).toBe("Listelerinde hiç dizi yok.");
+    expect(emptyPickMessage("song", 0, "list")).toBe("Bu listede hiç şarkı yok.");
     expect(emptyPickMessage(null, 0, "list")).toBe("Bu listede henüz öge yok.");
     expect(emptyPickMessage("movie", 4, "list")).toBe("Hepsini bitirmişsin, seçecek bir şey kalmadı. 🎉");
   });

@@ -16,6 +16,8 @@ const COLLECTION: Record<string, string> = {
   book: "okuduklarına",
   movie: "izlediklerine",
   tv: "izlediklerine",
+  album: "dinlediklerine",
+  song: "dinlediklerine",
   podcast: "dinlediklerine",
   game: "oynadıklarına",
 };
