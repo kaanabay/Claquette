@@ -4,6 +4,7 @@ import { FilterItem } from "@/components/item-filter";
 import { Badge } from "@/components/ui/badge";
 import { formatShortDate } from "@/lib/short-date";
 import { cn } from "@/lib/utils";
+import { AddToListMenu } from "@/modules/lists/components/add-to-list";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { PersonLink } from "@/modules/people/components/person-link";
@@ -55,7 +56,11 @@ export function EntryCard({
             <Link href={href} className="line-clamp-2 font-medium leading-snug hover:underline">
               <MediaTitle media={card.media} />
             </Link>
-            {showState ? <Badge tone={card.state.color}>{card.state.label}</Badge> : null}
+            {/* "Listeme ekle" ends the row: its menu opens leftwards, over the card. */}
+            <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1">
+              {showState ? <Badge tone={card.state.color}>{card.state.label}</Badge> : null}
+              <AddToListMenu item={{ mediaItemId: card.media.id, mediaType: card.media.mediaType, title: formatTitle(card.media) }} />
+            </div>
           </div>
           {meta ? <p className="truncate text-xs text-muted-foreground">{meta}</p> : null}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

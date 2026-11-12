@@ -10,12 +10,24 @@ import { isMusic } from "@/modules/media/music";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatTitle, nativeTitle } from "@/modules/media/titles";
 import type { ListPageData } from "../queries";
+import { AddToListMenu } from "./add-to-list";
 
 /**
  * Read-only list for visitors (a friend opening a shared link). Rank numbers only in the list's own
- * order; searched or filtered by type, the items keep their numbers.
+ * order; searched or filtered by type, the items keep their numbers. A signed-in visitor (`canAdd`)
+ * can put any of them on a list of their own ("Listeme ekle").
  */
-export function ListView({ items, isRanked, manual }: { items: ListPageData["items"]; isRanked: boolean; manual: boolean }) {
+export function ListView({
+  items,
+  isRanked,
+  manual,
+  canAdd,
+}: {
+  items: ListPageData["items"];
+  isRanked: boolean;
+  manual: boolean;
+  canAdd: boolean;
+}) {
   if (items.length === 0) {
     return <EmptyState title="Bu liste henüz boş" />;
   }
@@ -56,6 +68,12 @@ export function ListView({ items, isRanked, manual }: { items: ListPageData["ite
                   </a>
                 ) : null}
               </div>
+              {canAdd ? (
+                <AddToListMenu
+                  item={{ mediaItemId: item.media.id, mediaType: item.media.mediaType, title: formatTitle(item.media) }}
+                  className="-mt-1 -mr-1"
+                />
+              ) : null}
             </li>
           </FilterItem>
         );

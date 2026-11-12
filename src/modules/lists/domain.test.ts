@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canViewList, describeItemCounts, isSameItemSet } from "./domain";
+import { addedToListNotice, addTargetsOf, canViewList, describeItemCounts, isSameItemSet, noTargetsNote } from "./domain";
 
 describe("canViewList", () => {
   it("opens public lists to everyone and private ones to their owner", () => {
@@ -56,5 +56,44 @@ describe("describeItemCounts", () => {
       ]),
     ).toBe("4 öge");
     expect(describeItemCounts([])).toBe("Henüz boş");
+  });
+});
+
+describe("addTargetsOf", () => {
+  const rows = [
+    { id: "a", title: "İzlenecekler", archived: false, itemId: null },
+    { id: "b", title: "2019 Top 10", archived: true, itemId: "x" },
+    { id: "c", title: "Favoriler", archived: false, itemId: "y" },
+    { id: "d", title: "Eski", archived: true, itemId: null },
+  ];
+
+  it("offers the lists outside the archive in their order, with the item's row where it is already", () => {
+    expect(addTargetsOf(rows).lists).toEqual([
+      { id: "a", title: "İzlenecekler", itemId: null },
+      { id: "c", title: "Favoriler", itemId: "y" },
+    ]);
+  });
+
+  it("only counts the archived ones", () => {
+    expect(addTargetsOf(rows).archived).toBe(2);
+    expect(addTargetsOf([])).toEqual({ lists: [], archived: 0 });
+  });
+});
+
+describe("noTargetsNote", () => {
+  it("asks for a first list when there is none", () => {
+    expect(noTargetsNote(0, false)).toEqual({ text: "Henüz listen yok.", link: "Liste oluştur" });
+    expect(noTargetsNote(0, true)).toEqual({ text: "Başka listen yok.", link: "Liste oluştur" });
+  });
+
+  it("points at the archive when the lists are there", () => {
+    expect(noTargetsNote(3, false)).toEqual({ text: "Arşiv dışında listen yok.", link: "Listelerim" });
+    expect(noTargetsNote(1, true)).toEqual({ text: "Arşiv dışında başka listen yok.", link: "Listelerim" });
+  });
+});
+
+describe("addedToListNotice", () => {
+  it("names the item and the list", () => {
+    expect(addedToListNotice("Dune", "İzlenecekler")).toBe("“Dune”, “İzlenecekler” listesine eklendi.");
   });
 });

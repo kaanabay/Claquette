@@ -12,6 +12,7 @@ import { isSortKey, type SortKey } from "@/modules/media/sort";
 import { LIST_VISIBILITIES } from "./domain";
 import { finishedNotice } from "./finishes";
 import {
+  addListItem,
   addListItems,
   createList,
   deleteList,
@@ -145,6 +146,31 @@ export async function addListItemAction(_prev: ActionState, formData: FormData):
   return batchState(result, (count) =>
     count === 1 ? `“${media.items.find((item) => result.added.includes(item.key))?.label}” listeye eklendi.` : `${count} öge listeye eklendi.`,
   );
+}
+
+const addToListSchema = z.object({ listId: z.uuid(), mediaItemId: z.uuid(), mediaType: z.string().regex(/^[a-z0-9_-]{1,40}$/) });
+
+/**
+ * "Listeme ekle" from wherever an item shows (a shared list's card, an item's page, someone's list,
+ * another list of one's own): the catalog item goes at the end of one of the person's lists. Called
+ * directly; hands back the new row, which the notice's "Geri al" removes.
+ */
+export async function addToMyListAction(input: {
+  listId: string;
+  mediaItemId: string;
+  mediaType: string;
+}): Promise<{ error: string } | { itemId: string }> {
+  const user = await requireUser();
+  const parsed = addToListSchema.safeParse(input);
+  if (!parsed.success) return { error: "Öge eklenemedi." };
+  const { listId, mediaItemId, mediaType } = parsed.data;
+  try {
+    const itemId = await addListItem(user.id, listId, { kind: "catalog", mediaItemId, mediaType }, null);
+    refresh();
+    return { itemId };
+  } catch (error) {
+    return { error: toActionState(error)?.error ?? "Öge eklenemedi." };
+  }
 }
 
 /** Called directly (not from a form): removes at once and hands back what "Geri al" needs. */

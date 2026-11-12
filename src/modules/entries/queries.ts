@@ -46,6 +46,8 @@ export type EntryCard = {
   offRound: boolean;
   state: { id: string; label: string; category: StateCategory; color: string; position: number };
   media: {
+    /** The catalog item (what "Listeme ekle" puts on a personal list). */
+    id: string;
     title: string;
     originalTitle: string | null;
     internationalTitle: string | null;
@@ -101,6 +103,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
       stateCategory: workflowStates.category,
       stateColor: workflowStates.color,
       statePosition: workflowStates.position,
+      mediaItemId: entries.mediaItemId,
       ...titleColumns,
       mediaType: mediaItems.mediaType,
       icon: mediaTypes.icon,
@@ -221,6 +224,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
         position: row.statePosition,
       },
       media: {
+        id: row.mediaItemId,
         title: row.title,
         originalTitle: row.originalTitle,
         internationalTitle: row.internationalTitle,
@@ -265,6 +269,7 @@ export async function getEntryPage(userId: string, entryId: string) {
       suggestedForId: entries.suggestedFor,
       suggestedForName: recipient.name,
       media: {
+        id: mediaItems.id,
         ...titleColumns,
         mediaType: mediaItems.mediaType,
         year: mediaItems.year,

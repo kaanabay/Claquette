@@ -46,3 +46,32 @@ export function describeItemCounts(counts: readonly { mediaType: string; total: 
     .map(([noun, total]) => `${total} ${noun}`)
     .join(" · ");
 }
+
+/** A personal list an item can go on ("Listeme ekle"), and the item's row there if the list holds it already. */
+export type ListTarget = { id: string; title: string; itemId: string | null };
+
+/**
+ * "Listeme ekle" offers the person's lists outside the archive, in the order given (newest change
+ * first); archived ones stay out, so many old lists don't swell the menu, and are only counted.
+ */
+export function addTargetsOf(rows: readonly { id: string; title: string; archived: boolean; itemId: string | null }[]): {
+  lists: ListTarget[];
+  archived: number;
+} {
+  return {
+    lists: rows.filter((row) => !row.archived).map(({ id, title, itemId }) => ({ id, title, itemId })),
+    archived: rows.filter((row) => row.archived).length,
+  };
+}
+
+/**
+ * What "Listeme ekle" says when it has no list to offer, and the words of its link to "Listelerim":
+ * make a first list, or take one out of the archive. `besides`: the menu is on one of the person's lists.
+ */
+export function noTargetsNote(archived: number, besides: boolean): { text: string; link: string } {
+  const text = archived > 0 ? `Arşiv dışında ${besides ? "başka " : ""}listen yok.` : besides ? "Başka listen yok." : "Henüz listen yok.";
+  return { text, link: archived > 0 ? "Listelerim" : "Liste oluştur" };
+}
+
+/** The notice after "Listeme ekle": "“Dune”, “İzlenecekler” listesine eklendi." */
+export const addedToListNotice = (title: string, listTitle: string) => `“${title}”, “${listTitle}” listesine eklendi.`;

@@ -68,6 +68,10 @@ Rules that keep this codebase working:
   not data derived from them, or a `refresh()` remounts the form and drops its action state).
 - Forms that add media hold the picks with `useBasket` + `MediaPicker` and read them with `readMediaToAdd`;
   services add items one by one and return a `BatchResult`, so one failure doesn't block the rest.
+- Wherever an item shows, the viewer can put it on one of their lists ("Listeme ekle"): `EntryCard` offers it
+  itself, other item markup ends its row with `AddToListMenu` (`src/modules/lists/components/add-to-list.tsx`,
+  given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out) come
+  from `/api/lists/targets` each time the menu opens; pages load nothing for it.
 - Adding to a shared list happens on its page (`?add=1`). Announce results with `toast()`; after a redirect,
   pass ids in the URL (`?added=`, `?removed=`), validate them on the page and render `FlashNotice`.
   Effects re-run when a hidden route is shown again: guard one-off side effects.

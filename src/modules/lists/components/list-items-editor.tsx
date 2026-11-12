@@ -39,6 +39,7 @@ import {
   updateListItemNoteAction,
 } from "../actions";
 import type { ListPageData } from "../queries";
+import { ListTargets } from "./add-to-list";
 import { FinishControl } from "./finish-control";
 
 type Item = ListPageData["items"][number];
@@ -49,7 +50,8 @@ type ShareTarget = ListPageData["shareTargets"][number];
 
 /**
  * The owner's view of a list: drag the handle (or focus it and use the arrow keys) to reorder,
- * mark an item finished ("İzledim"), add a note, remove an item, or suggest it to a shared list.
+ * mark an item finished ("İzledim"), add a note, remove an item, suggest it to a shared list or put it
+ * on another list of the owner's.
  * The new order is saved at once.
  * Searched or filtered by type, the items keep their numbers and dragging pauses (the order covers them all).
  * Sorted by date, name or year, a long list shows its first fifty, more on request; the hand-made order
@@ -134,6 +136,7 @@ export function ListItemsEditor({
                 <SortableRow
                   key={id}
                   item={item}
+                  listId={listId}
                   rank={isRanked && manual ? order.indexOf(id) + 1 : null}
                   draggable={manual && !filtering}
                   shareTargets={shareTargets}
@@ -155,12 +158,14 @@ export function ListItemsEditor({
 
 function SortableRow({
   item,
+  listId,
   rank,
   draggable,
   shareTargets,
   removeWhenFinished,
 }: {
   item: Item;
+  listId: string;
   rank: number | null;
   draggable: boolean;
   shareTargets: ShareTarget[];
@@ -211,7 +216,7 @@ function SortableRow({
       </div>
       <div className="flex shrink-0 items-start">
         <RemoveButton item={item} />
-        <ItemMenu item={item} shareTargets={shareTargets} />
+        <ItemMenu item={item} listId={listId} shareTargets={shareTargets} />
       </div>
     </li>
   );
@@ -336,7 +341,7 @@ function RemoveButton({ item }: { item: Item }) {
   );
 }
 
-function ItemMenu({ item, shareTargets }: { item: Item; shareTargets: ShareTarget[] }) {
+function ItemMenu({ item, listId, shareTargets }: { item: Item; listId: string; shareTargets: ShareTarget[] }) {
   const targets = shareTargets.filter(
     (target) => target.mediaTypes.length === 0 || target.mediaTypes.includes(item.media.mediaType),
   );
@@ -348,7 +353,6 @@ function ItemMenu({ item, shareTargets }: { item: Item; shareTargets: ShareTarge
       : item.media.externalUrl
         ? [{ href: item.media.externalUrl, label: "Kaynakta aç" }]
         : [];
-  if (targets.length === 0 && external.length === 0) return null;
   return (
     <Menu
       className="shrink-0"
@@ -356,26 +360,35 @@ function ItemMenu({ item, shareTargets }: { item: Item; shareTargets: ShareTarge
       label={`“${formatTitle(item.media)}” için seçenekler`}
       summaryClassName="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
       panelClassName="mt-1 w-64"
-  >
+    >
       {targets.length > 0 ? (
         <>
           <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Ortak listeye öner</p>
-          {targets.map((target) => (
-            <Link
-              key={target.id}
-              href={`/challenges/${target.id}?add=1&media=${item.media.id}&mode=suggest`}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
-            >
-              <Send className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0">
-                <span className="block truncate">{target.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{target.groupName}</span>
-              </span>
-            </Link>
-          ))}
-          {external.length > 0 ? <hr className="my-1" /> : null}
+          {/* Like the lists below it, many shared lists scroll inside the menu. */}
+          <div className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+            {targets.map((target) => (
+              <Link
+                key={target.id}
+                href={`/challenges/${target.id}?add=1&media=${item.media.id}&mode=suggest`}
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+              >
+                <Send className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0">
+                  <span className="block truncate">{target.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{target.groupName}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+          <hr className="my-1" />
         </>
       ) : null}
+      <ListTargets
+        item={{ mediaItemId: item.media.id, mediaType: item.media.mediaType, title: formatTitle(item.media) }}
+        besides={listId}
+        heading="Başka listeme ekle"
+      />
+      {external.length > 0 ? <hr className="my-1" /> : null}
       {external.map((link) => (
         <a
           key={link.href}

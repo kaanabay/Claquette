@@ -23,6 +23,7 @@ import { OFF_ROUND } from "@/modules/entries/placement";
 import { PersonLink } from "@/modules/people/components/person-link";
 import { getEntryPage } from "@/modules/entries/queries";
 import { listPeople } from "@/modules/entries/tracking";
+import { AddToListMenu } from "@/modules/lists/components/add-to-list";
 import { ListenLinks } from "@/modules/media/components/listen-links";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
@@ -83,12 +84,16 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
 
       <section className="flex flex-col gap-6 sm:flex-row">
         <MediaCover src={media.imageUrl} title={formatTitle(media)} icon={entry.type.icon} className="w-40 self-start shadow-md" />
-        <div className="flex min-w-0 flex-col gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              <MediaTitle media={media} />
-            </h1>
-            {nativeTitle(media) ? <p className="text-muted-foreground">{nativeTitle(media)}</p> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {/* "Listeme ekle" ends the title's row: its menu opens leftwards. */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                <MediaTitle media={media} />
+              </h1>
+              {nativeTitle(media) ? <p className="text-muted-foreground">{nativeTitle(media)}</p> : null}
+            </div>
+            <AddToListMenu button item={{ mediaItemId: media.id, mediaType: media.mediaType, title: formatTitle(media) }} className="mt-0.5" />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge>

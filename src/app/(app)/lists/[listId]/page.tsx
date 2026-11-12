@@ -78,7 +78,7 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
               <SortSelect value={sort} options={SORTS} />
             </div>
           ) : null}
-          <ListView items={items} isRanked={list.isRanked} manual={sort === "manual"} />
+          <ListView items={items} isRanked={list.isRanked} manual={sort === "manual"} canAdd={user !== null} />
         </ItemFilterProvider>
         {!user ? (
           <Card>

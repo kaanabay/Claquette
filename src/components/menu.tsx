@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export function Menu({
   trigger,
   label,
+  title,
   summaryClassName,
   panelClassName,
   className,
@@ -20,6 +21,8 @@ export function Menu({
   trigger: ReactNode;
   /** Accessible name of the trigger when it is only an icon. */
   label?: string;
+  /** Tooltip of an icon-only trigger. */
+  title?: string;
   summaryClassName?: string;
   panelClassName?: string;
   className?: string;
@@ -27,7 +30,7 @@ export function Menu({
 }) {
   return (
     <details data-menu className={cn("relative", className)}>
-      <summary className={cn("cursor-pointer list-none", summaryClassName)} aria-label={label}>
+      <summary className={cn("cursor-pointer list-none", summaryClassName)} aria-label={label} title={title}>
         {trigger}
       </summary>
       <div

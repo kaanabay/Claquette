@@ -21,7 +21,7 @@ import { titleColumns } from "@/modules/media/columns";
 import { describeExisting } from "@/modules/media/keys";
 import { type SortKey, sortRows } from "@/modules/media/sort";
 import type { CatalogPick } from "@/modules/media/types";
-import { canViewList, describeItemCounts } from "./domain";
+import { addTargetsOf, canViewList, describeItemCounts } from "./domain";
 import { itemFinish, latestFinishes, markIsVisible, type ItemFinish } from "./finishes";
 import type { PickCandidate } from "./random-pick";
 
@@ -411,6 +411,20 @@ async function listShareTargets(userId: string) {
       ),
     )
     .orderBy(asc(groups.name), asc(challenges.title));
+}
+
+/**
+ * "Listeme ekle": the person's lists outside the archive, newest change first, and which of them hold
+ * the catalog item already (a list holds an item at most once); archived ones are only counted.
+ */
+export async function listAddTargets(userId: string, mediaItemId: string) {
+  const rows = await db
+    .select({ id: lists.id, title: lists.title, archivedAt: lists.archivedAt, itemId: listItems.id })
+    .from(lists)
+    .leftJoin(listItems, and(eq(listItems.listId, lists.id), eq(listItems.mediaItemId, mediaItemId)))
+    .where(eq(lists.ownerId, userId))
+    .orderBy(desc(lists.updatedAt), asc(lists.title));
+  return addTargetsOf(rows.map((row) => ({ id: row.id, title: row.title, archived: row.archivedAt !== null, itemId: row.itemId })));
 }
 
 /** Items from the user's own lists, newest lists first, each media item once ("Listelerimden"). */
