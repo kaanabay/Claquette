@@ -113,9 +113,25 @@ async function entryAction<T extends z.ZodType>(
 }
 
 export async function changeEntryStateAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return entryAction(formData, z.object({ entryId: z.uuid(), stateId: z.uuid() }), (userId, input) =>
-    changeEntryState(userId, input.entryId, input.stateId),
-  );
+  return entryAction(formData, z.object({ entryId: z.uuid(), stateId: z.uuid() }), async (userId, input) => {
+    await changeEntryState(userId, input.entryId, input.stateId);
+  });
+}
+
+/**
+ * "Kabul et" / "Reddet" on a suggestion's card (and their "Geri al"): moves the entry to `stateId`.
+ * The state it was in comes back, so the notice can put it back.
+ */
+export async function answerSuggestionAction(entryId: string, stateId: string): Promise<{ error: string } | { previous: string }> {
+  const user = await requireUser();
+  if (!z.uuid().safeParse(entryId).success || !z.uuid().safeParse(stateId).success) return { error: "Öge bulunamadı." };
+  try {
+    const previous = await changeEntryState(user.id, entryId, stateId);
+    refresh();
+    return { previous };
+  } catch (error) {
+    return { error: toActionState(error)?.error ?? "Durum değiştirilemedi." };
+  }
 }
 
 const progressSchema = z.object({

@@ -65,6 +65,16 @@ export const toSlotOptions = (slots: readonly PlanSlot[]): SlotOption[] =>
   slots.map(({ index, label, timing, isFull }) => ({ index, label, timing, isFull }));
 
 /** Round picker options without loading the list's items (entry page, add form). */
+/** First round worth suggesting in a picker: the requested one, else the next free upcoming one. */
+export function defaultSlot(options: readonly SlotOption[], requested?: string): SlotOption | null {
+  return (
+    options.find((option) => String(option.index) === requested && !option.isFull) ??
+    options.find((option) => option.timing !== "past" && !option.isFull) ??
+    options.find((option) => !option.isFull) ??
+    null
+  );
+}
+
 export async function loadSlotOptions(challenge: RoundsChallenge, rules: PlanningRules): Promise<SlotOption[]> {
   const [roundRows, filled] = await Promise.all([
     loadPlanRounds(challenge.id),

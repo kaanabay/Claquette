@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { requireUser } from "@/modules/auth/session";
 import { ChallengeCard } from "@/modules/challenges/components/challenge-card";
 import { summaryFilterKey } from "@/modules/challenges/filter-key";
+import { AnswerButtons } from "@/modules/entries/components/answer-buttons";
 import { EntryCard } from "@/modules/entries/components/entry-card";
 import { entryFilterKey } from "@/modules/entries/filter-key";
 import { GroupCard } from "@/modules/groups/components/group-card";
@@ -16,6 +17,7 @@ import { CreateGroupForm, JoinGroupForm } from "@/modules/groups/components/grou
 import { AssignedSection } from "@/modules/home/components/assigned-section";
 import { getHome } from "@/modules/home/queries";
 import { listMediaTypes } from "@/modules/media/service";
+import { formatTitle } from "@/modules/media/titles";
 
 export default function HomePage() {
   return (
@@ -33,7 +35,7 @@ async function Home() {
   const hasTasks = turns.length + awaitingAnswer.length > 0;
   const isWaitedFor = assigned !== null && assigned.overdue.length + assigned.current.length > 0;
   // What the search box looks through: the cards on this page, each once.
-  const awaitingKeys = awaitingAnswer.map((card) => entryFilterKey(card, true));
+  const awaitingKeys = awaitingAnswer.map(({ card }) => entryFilterKey(card, true));
   const listKeys = sharedLists.map(summaryFilterKey);
   const assignedKeys = assigned
     ? [...assigned.overdue, ...assigned.current, ...assigned.upcoming, ...assigned.offRound].map(({ card }) => entryFilterKey(card, true))
@@ -89,8 +91,14 @@ async function Home() {
         {awaitingAnswer.length > 0 ? (
           <Fold remember="home-awaiting" items={awaitingKeys} title="Cevap bekleyen öneriler">
             <ShowMore initial={6} items={awaitingKeys} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {awaitingAnswer.map((card) => (
-                <EntryCard key={card.id} card={card} showChallenge />
+              {/* Answered right on the card: "Kabul et" / "Reddet", or into a round for a planning list. */}
+              {awaitingAnswer.map(({ card, answer, plan }) => (
+                <EntryCard
+                  key={card.id}
+                  card={card}
+                  showChallenge
+                  footer={answer ? <AnswerButtons entryId={card.id} title={formatTitle(card.media)} answer={answer} plan={plan} /> : null}
+                />
               ))}
             </ShowMore>
           </Fold>

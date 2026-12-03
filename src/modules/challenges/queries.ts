@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { entries, groupMembers, groups, mediaItems, mediaTypes, roundAssignments, users, workflowStates } from "@/db/schema";
 import { isUuid } from "@/lib/utils";
+import { answerOf } from "@/modules/entries/answer";
 import { groupAudience, type FinishedAudience } from "@/modules/entries/labels";
 import { loadEntryCards, type EntryCard } from "@/modules/entries/queries";
 import type { RoundTiming } from "@/modules/entries/tracking";
@@ -21,7 +22,7 @@ import { canAddAs } from "./domain/additions";
 import { canAcceptSuggestion, describeSlotOption } from "./domain/plan";
 import type { SuggestionOptions } from "./domain/strategies";
 import { entryFilterKey } from "@/modules/entries/filter-key";
-import { buildSlots, loadPlanRounds, loadSlotOptions, toSlotOptions, type SlotOption } from "./planning";
+import { buildSlots, defaultSlot, loadPlanRounds, loadSlotOptions, toSlotOptions, type SlotOption } from "./planning";
 import { syncRounds } from "./rounds";
 import { activeParticipantIds, currentSettings } from "./settings";
 import { getSuggestionState } from "./suggestions";
@@ -29,16 +30,6 @@ import { checkTarget, findCurrentRound, findRound, loadTimeline, selectableRound
 
 const picker = alias(users, "picker");
 const assignee = alias(users, "assignee");
-
-/** First round worth suggesting in a picker: the requested one, else the next free upcoming one. */
-function defaultSlot(options: SlotOption[], requested?: string): SlotOption | null {
-  return (
-    options.find((option) => String(option.index) === requested && !option.isFull) ??
-    options.find((option) => option.timing !== "past" && !option.isFull) ??
-    options.find((option) => !option.isFull) ??
-    null
-  );
-}
 
 export async function getChallengePage(userId: string, challengeId: string) {
   const access = await getChallengeAccess(challengeId, userId);
@@ -171,6 +162,27 @@ export async function getChallengePage(userId: string, challengeId: string) {
       state,
       entries: cards.filter((card) => card.state.id === state.id && !(poolRules && isPoolCandidate(card))),
     })),
+    // Personal suggestions waiting for the viewer, answered on their cards (a planning list answers in "Öneriler").
+    answers: Object.fromEntries(
+      planning || challenge.status !== "active"
+        ? []
+        : cards.flatMap((card) => {
+            const answer = answerOf({
+              viewerId: userId,
+              entry: {
+                category: card.state.category,
+                roundId: card.roundId,
+                suggestedBy: card.suggestedBy?.id ?? null,
+                suggestedFor: card.suggestedFor?.id ?? null,
+              },
+              states,
+              planning: false,
+              isParticipant: access.isParticipant,
+              participantCount: activeCount,
+            });
+            return answer ? [[card.id, answer] as const] : [];
+          }),
+    ),
     entryCount: cards.length,
     titles: Object.fromEntries(cards.map((card) => [card.id, formatTitle(card.media)])),
   };

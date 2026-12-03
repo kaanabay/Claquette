@@ -72,6 +72,10 @@ Rules that keep this codebase working:
   itself, other item markup ends its row with `AddToListMenu` (`src/modules/lists/components/add-to-list.tsx`,
   given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out) come
   from `/api/lists/targets` each time the menu opens; pages load nothing for it.
+- A suggestion waiting for the viewer is answered on its card: `answerOf` (`src/modules/entries/answer.ts`) says
+  what it asks of them, and the page passes `AnswerButtons` as the `EntryCard` footer ("Kabul et" / "Reddet"; a
+  planning list's idea goes into a round there). Home and a list's item board do this; a planning list's "Öneriler"
+  keeps its own footer.
 - Adding to a shared list happens on its page (`?add=1`). Announce results with `toast()`; after a redirect,
   pass ids in the URL (`?added=`, `?removed=`), validate them on the page and render `FlashNotice`.
   Effects re-run when a hidden route is shown again: guard one-off side effects.

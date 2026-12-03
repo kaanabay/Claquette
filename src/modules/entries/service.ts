@@ -479,12 +479,13 @@ export async function unplanEntry(userId: string, entryId: string): Promise<void
   });
 }
 
-export async function changeEntryState(userId: string, entryId: string, stateId: string): Promise<void> {
+/** Moves an entry to another state of its workflow; returns the state it was in (for "Geri al"). */
+export async function changeEntryState(userId: string, entryId: string, stateId: string): Promise<string> {
   const { entry, challenge, isParticipant, isAdmin } = await loadEntryContext(entryId, userId);
   const states = await getChallengeStates(challenge.id);
   const target = states.find((state) => state.id === stateId);
   if (!target) throw new AppError("Geçersiz durum.");
-  if (target.id === entry.stateId) return;
+  if (target.id === entry.stateId) return entry.stateId;
 
   const allowed = canChangeState({
     actorId: userId,
@@ -513,6 +514,7 @@ export async function changeEntryState(userId: string, entryId: string, stateId:
       data: { title: entry.title, from: entry.stateLabel, to: target.label },
     });
   });
+  return entry.stateId;
 }
 
 export type ProgressResult = {

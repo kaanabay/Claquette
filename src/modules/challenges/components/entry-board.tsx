@@ -3,16 +3,20 @@ import { Fold, ShowMore } from "@/components/fold";
 import { FilterEmpty, FilteredCount } from "@/components/item-filter";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
+import type { SuggestionAnswer } from "@/modules/entries/answer";
+import { AnswerButtons } from "@/modules/entries/components/answer-buttons";
 import { EntryCard } from "@/modules/entries/components/entry-card";
 import { entryFilterKey } from "@/modules/entries/filter-key";
+import { formatTitle } from "@/modules/media/titles";
 import type { ChallengePageData } from "../queries";
 
 /**
  * Entries grouped by workflow state, in workflow order. Each state folds: what is still on (waiting
  * for an answer, in progress) starts open; what is finished or set aside starts folded, since it
- * only grows. Long states show their first six.
+ * only grows. Long states show their first six. A suggestion waiting for the viewer is answered on its
+ * card ("Kabul et" / "Reddet").
  */
-export function EntryBoard({ board }: { board: ChallengePageData["board"] }) {
+export function EntryBoard({ board, answers }: { board: ChallengePageData["board"]; answers: Readonly<Record<string, SuggestionAnswer>> }) {
   if (board.every((column) => column.entries.length === 0)) {
     return (
       <EmptyState icon={<Popcorn />} title="Henüz öneri yok">
@@ -47,9 +51,17 @@ export function EntryBoard({ board }: { board: ChallengePageData["board"] }) {
             {entries.length > 0 ? (
               <>
                 <ShowMore initial={6} items={keys} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {entries.map((card) => (
-                    <EntryCard key={card.id} card={card} showState={false} />
-                  ))}
+                  {entries.map((card) => {
+                    const answer = answers[card.id];
+                    return (
+                      <EntryCard
+                        key={card.id}
+                        card={card}
+                        showState={false}
+                        footer={answer ? <AnswerButtons entryId={card.id} title={formatTitle(card.media)} answer={answer} /> : null}
+                      />
+                    );
+                  })}
                 </ShowMore>
                 <FilterEmpty items={keys} />
               </>

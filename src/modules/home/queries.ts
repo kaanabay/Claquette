@@ -5,13 +5,15 @@ import { challengeParticipants, challenges, entries, entryProgress, groups, work
 import { qualified } from "@/db/sql";
 import { listParticipants } from "@/modules/challenges/context";
 import { todayIn } from "@/modules/challenges/domain/cadence";
-import { planningRules } from "@/modules/challenges/planning";
+import { defaultSlot, loadSlotOptions, planningRules, type SlotOption } from "@/modules/challenges/planning";
 import { syncRounds } from "@/modules/challenges/rounds";
 import { getSuggestionState } from "@/modules/challenges/suggestions";
 import { loadSharedListSummaries } from "@/modules/challenges/summaries";
 import { daysLeft, endedAgo, startsIn } from "@/modules/challenges/timeline";
+import { answerOf, type PlanChoice } from "@/modules/entries/answer";
 import { loadEntryCards, type EntryCard } from "@/modules/entries/queries";
 import { listMyGroups } from "@/modules/groups/queries";
+import { getChallengeStates } from "@/modules/workflows/queries";
 import { groupAssigned } from "./assigned";
 
 export type TurnTask = {
@@ -70,7 +72,7 @@ export async function getHome(userId: string) {
   const myChallengeIds = myChallenges.map((challenge) => challenge.id);
   const planningIds = myChallenges.filter((challenge) => planningRules(challenge)).map((challenge) => challenge.id);
 
-  const [awaitingAnswer, assignedCards] = await Promise.all([
+  const [waitingCards, assignedCards] = await Promise.all([
     loadEntryCards(
       userId,
       and(
@@ -109,6 +111,46 @@ export async function getHome(userId: string) {
       200,
     ),
   ]);
+
+  // Each waiting suggestion is answered on its card: what it asks of the user, and for a planning
+  // list's idea the rounds it can go into. Lists the user doesn't take part in are answered on the item's page.
+  const askingLists = new Map(
+    await Promise.all(
+      myChallenges
+        .filter((challenge) => waitingCards.some((card) => card.challengeId === challenge.id))
+        .map(async (challenge) => {
+          const rules = planningRules(challenge);
+          const [states, participants, options] = await Promise.all([
+            getChallengeStates(challenge.id),
+            listParticipants(challenge.id),
+            rules ? loadSlotOptions(challenge, rules) : Promise.resolve<SlotOption[]>([]),
+          ]);
+          const participantCount = participants.filter((participant) => participant.isActive).length;
+          const plan: PlanChoice | null = rules ? { options, defaultIndex: defaultSlot(options)?.index ?? null, participantCount } : null;
+          return [challenge.id, { states, plan, participantCount }] as const;
+        }),
+    ),
+  );
+  const awaitingAnswer = waitingCards.map((card) => {
+    const list = askingLists.get(card.challengeId);
+    const answer = list
+      ? answerOf({
+          viewerId: userId,
+          entry: {
+            category: card.state.category,
+            roundId: card.roundId,
+            suggestedBy: card.suggestedBy?.id ?? null,
+            suggestedFor: card.suggestedFor?.id ?? null,
+          },
+          states: list.states,
+          planning: list.plan !== null,
+          // `myChallenges` holds only the lists the user takes part in.
+          isParticipant: true,
+          participantCount: list.participantCount,
+        })
+      : null;
+    return { card, answer, plan: answer?.kind === "plan" ? (list?.plan ?? null) : null };
+  });
 
   const timezones = new Map(myChallenges.map((challenge) => [challenge.id, challenge.timezone]));
   const todayOf = (card: EntryCard) => todayIn(timezones.get(card.challengeId) ?? "Europe/Istanbul");

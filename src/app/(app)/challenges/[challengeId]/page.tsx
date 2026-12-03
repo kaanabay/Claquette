@@ -112,6 +112,7 @@ async function Challenge({ params, searchParams }: Pick<PageProps<"/challenges/[
                   ...column,
                   entries: sortRows(column.entries, boardSort, (card) => ({ addedAt: card.createdAt, media: card.media })),
                 }))}
+                answers={data.answers}
               />
             </Fold>
           </>
