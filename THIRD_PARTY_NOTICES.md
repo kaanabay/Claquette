@@ -92,7 +92,7 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 (optional peer) olarak bildirdiği için npm onları üretim ağacında sayar. Bu araçlar yayınlanan uygulamaya girmez.
 
 <details>
-<summary>Bütün üretim bağımlılıkları (114 paket, 2026-10-28 itibarıyla <code>package-lock.json</code>'daki sürümler)</summary>
+<summary>Bütün üretim bağımlılıkları (114 paket, 2026-12-03 itibarıyla <code>package-lock.json</code>'daki sürümler)</summary>
 
 | Paket | Sürüm | Lisans |
 | --- | --- | --- |
@@ -125,8 +125,8 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
 | @napi-rs/wasm-runtime | 1.2.5 | MIT |
-| @next/env | 16.4.2 | MIT |
-| @next/swc-win32-x64-msvc | 16.4.2 | MIT |
+| @next/env | 16.4.6 | MIT |
+| @next/swc-win32-x64-msvc | 16.4.6 | MIT |
 | @noble/ciphers | 2.4.0 | MIT |
 | @noble/hashes | 2.4.0 | MIT |
 | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 |
@@ -177,7 +177,7 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | magic-string | 1.4.3 | MIT |
 | nanoid | 3.3.20 | MIT |
 | nanostores | 1.5.5 | MIT |
-| next | 16.4.2 | MIT |
+| next | 16.4.6 | MIT |
 | obug | 3.0.0 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
