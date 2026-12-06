@@ -19,7 +19,7 @@ const author = alias(users, "author");
  */
 export async function loadAccountData(userId: string): Promise<AccountData> {
   const [[user], myLists, memberships] = await Promise.all([
-    db.select({ name: users.name, username: users.username, email: users.email, joinedAt: users.createdAt }).from(users).where(eq(users.id, userId)),
+    db.select({ name: users.name, username: users.username, email: users.email, joinedAt: users.createdAt, country: users.country }).from(users).where(eq(users.id, userId)),
     listMyLists(userId),
     db
       .select({ id: groups.id, name: groups.name })
@@ -87,7 +87,7 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
 
   return {
     exportedAt: new Date(),
-    user: { name: user?.name ?? "", username: user?.username ?? null, email: user?.email ?? "", joinedAt: user?.joinedAt ?? new Date() },
+    user: { name: user?.name ?? "", username: user?.username ?? null, email: user?.email ?? "", joinedAt: user?.joinedAt ?? new Date(), country: user?.country ?? null },
     personalLists: myLists.flatMap((list, i) => {
       const doc = personalDocs[i];
       return doc ? [{ doc, visibility: list.visibility }] : [];

@@ -28,7 +28,8 @@ export type BoardNoteExport = {
 
 export type AccountData = {
   exportedAt: Date;
-  user: { name: string; username: string | null; email: string; joinedAt: Date };
+  /** `country`: the one chosen for "Nerede izlenir" (empty = automatic). */
+  user: { name: string; username: string | null; email: string; joinedAt: Date; country: string | null };
   personalLists: { doc: ExportDoc; visibility: "private" | "public" }[];
   groups: {
     name: string;

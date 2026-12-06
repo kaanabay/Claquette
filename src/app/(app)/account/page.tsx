@@ -1,5 +1,6 @@
 import { Download, UserRound } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BackLink, PageSkeleton } from "@/components/page-skeleton";
@@ -11,6 +12,9 @@ import { getProfile } from "@/modules/auth/queries";
 import { requireUser } from "@/modules/auth/session";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { profileHref } from "@/modules/people/components/person-link";
+import { CountryForm } from "@/modules/watch/components/country-form";
+import { countryOptions } from "@/modules/watch/domain";
+import { COUNTRY_HEADER, getCountrySetting } from "@/modules/watch/queries";
 
 export const metadata: Metadata = { title: "Hesabım" };
 
@@ -24,7 +28,7 @@ export default function AccountPage() {
 
 async function Account() {
   const user = await requireUser();
-  const profile = await getProfile(user.id);
+  const [profile, country] = await Promise.all([getProfile(user.id), getCountrySetting(user.id, (await headers()).get(COUNTRY_HEADER))]);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -54,6 +58,20 @@ async function Account() {
         </CardHeader>
         <CardContent>
           <ChangePasswordForm />
+        </CardContent>
+      </Card>
+
+      <Card id="country" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Ülke</CardTitle>
+          <CardDescription>Film ve dizilerin “Nerede izlenir?” bölümü bu ülkeye göre gelir.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <CountryForm saved={country.saved} automatic={country.automatic} options={countryOptions()} />
+          <p className="text-xs text-muted-foreground">
+            “Otomatik”te ülke her seferinde bağlantından anlaşılır: barındırma servisi (Vercel) ülke kodunu bildirir, Claquette bunu
+            saklamaz. Kod gelmezse ya da o ülke için veri yoksa Türkiye seçilir. Seçtiğin ülke hesabında saklanır.
+          </p>
         </CardContent>
       </Card>
 

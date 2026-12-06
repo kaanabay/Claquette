@@ -285,6 +285,7 @@ export async function getEntryPage(userId: string, entryId: string) {
         description: mediaItems.description,
         imageUrl: mediaItems.imageUrl,
         source: mediaItems.source,
+        externalId: mediaItems.externalId,
         externalUrl: mediaItems.externalUrl,
         metadata: mediaItems.metadata,
       },

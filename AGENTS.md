@@ -117,6 +117,10 @@ Rules that keep this codebase working:
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
   (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)
   sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).
+- "Nerede izlenir" (`src/modules/watch`) shows JustWatch's offers from TMDB's `/watch/providers` (one request per item for
+  every country, filtered on the server) and always credits JustWatch. The country is `users.country`, else Vercel's
+  `x-vercel-ip-country` for that request (never stored), else TR (`resolveCountry`); every view offers "Ülkeyi
+  değiştir". Item pages render it in their own `<Suspense>`; list rows open `WatchDialog`, which asks `/api/media/watch`.
 - Dialogs are `Modal` (`src/components/ui/modal.tsx`, a native modal `<dialog>`); it closes itself when its route
   is hidden, or the page behind would stay inert.
 - Board notes (`board_notes`) are free text for people; the engine never reads them. Edits carry the version

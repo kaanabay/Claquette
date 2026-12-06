@@ -11,7 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarDays, ExternalLink, GripVertical, MoreHorizontal, NotebookPen, Send, Trash } from "lucide-react";
+import { CalendarDays, ExternalLink, GripVertical, MoreHorizontal, NotebookPen, Send, Trash, Tv } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useState, useTransition } from "react";
 import { isFiltering, matchesFilter, useItemFilter } from "@/components/item-filter";
@@ -31,6 +31,8 @@ import { mediaFilterKey } from "@/modules/media/filter-key";
 import { listenLinks } from "@/modules/media/music";
 import { formatTitle } from "@/modules/media/titles";
 import type { SortKey } from "@/modules/media/sort";
+import { WatchDialog } from "@/modules/watch/components/watch-dialog";
+import { isWatchable } from "@/modules/watch/domain";
 import {
   removeListItemAction,
   reorderListItemsAction,
@@ -353,53 +355,64 @@ function ItemMenu({ item, listId, shareTargets }: { item: Item; listId: string; 
       : item.media.externalUrl
         ? [{ href: item.media.externalUrl, label: "Kaynakta aç" }]
         : [];
+  const [watching, setWatching] = useState(false);
+  const watchable = isWatchable(item.media);
   return (
-    <Menu
-      className="shrink-0"
-      trigger={<MoreHorizontal className="size-4" />}
-      label={`“${formatTitle(item.media)}” için seçenekler`}
-      summaryClassName="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-      panelClassName="mt-1 w-64"
-    >
-      {targets.length > 0 ? (
-        <>
-          <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Ortak listeye öner</p>
-          {/* Like the lists below it, many shared lists scroll inside the menu. */}
-          <div className="flex max-h-60 flex-col gap-1 overflow-y-auto">
-            {targets.map((target) => (
-              <Link
-                key={target.id}
-                href={`/challenges/${target.id}?add=1&media=${item.media.id}&mode=suggest`}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
-              >
-                <Send className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0">
-                  <span className="block truncate">{target.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{target.groupName}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-          <hr className="my-1" />
-        </>
-      ) : null}
-      <ListTargets
-        item={{ mediaItemId: item.media.id, mediaType: item.media.mediaType, title: formatTitle(item.media) }}
-        besides={listId}
-        heading="Başka listeme ekle"
-      />
-      {external.length > 0 ? <hr className="my-1" /> : null}
-      {external.map((link) => (
-        <a
-          key={link.href}
-          href={link.href}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
-        >
-          <ExternalLink className="size-3.5 text-muted-foreground" /> {link.label}
-        </a>
-      ))}
-    </Menu>
+    <>
+      <Menu
+        className="shrink-0"
+        trigger={<MoreHorizontal className="size-4" />}
+        label={`“${formatTitle(item.media)}” için seçenekler`}
+        summaryClassName="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+        panelClassName="mt-1 w-64"
+      >
+        {targets.length > 0 ? (
+          <>
+            <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Ortak listeye öner</p>
+            {/* Like the lists below it, many shared lists scroll inside the menu. */}
+            <div className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+              {targets.map((target) => (
+                <Link
+                  key={target.id}
+                  href={`/challenges/${target.id}?add=1&media=${item.media.id}&mode=suggest`}
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+                >
+                  <Send className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0">
+                    <span className="block truncate">{target.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{target.groupName}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <hr className="my-1" />
+          </>
+        ) : null}
+        <ListTargets
+          item={{ mediaItemId: item.media.id, mediaType: item.media.mediaType, title: formatTitle(item.media) }}
+          besides={listId}
+          heading="Başka listeme ekle"
+        />
+        {external.length > 0 || watchable ? <hr className="my-1" /> : null}
+        {watchable ? (
+          <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted" onClick={() => setWatching(true)}>
+            <Tv className="size-3.5 text-muted-foreground" /> Nerede izlenir?
+          </button>
+        ) : null}
+        {external.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+          >
+            <ExternalLink className="size-3.5 text-muted-foreground" /> {link.label}
+          </a>
+        ))}
+      </Menu>
+      {/* Outside the menu: a closed <details> would hide it. */}
+      {watchable ? <WatchDialog open={watching} onClose={() => setWatching(false)} mediaItemId={item.media.id} title={formatTitle(item.media)} /> : null}
+    </>
   );
 }

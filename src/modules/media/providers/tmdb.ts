@@ -114,6 +114,18 @@ function request<T>(path: string, params: Record<string, string>, revalidate: nu
   return fetchJson<T>(url.toString(), { headers, next: { revalidate } });
 }
 
+/**
+ * Where a film, a series or a season is watched, every country at once (JustWatch's data, which TMDB
+ * serves with attribution required; see the About page). Raw, for `readWatchProviders`; cached a day.
+ * Null without a TMDB id or an API key.
+ */
+export async function tmdbWatchProviders(externalId: string): Promise<unknown> {
+  const parsed = parseTmdbId(externalId);
+  if (!parsed || !process.env.TMDB_API_KEY) return null;
+  const path = parsed.season !== null ? `/tv/${parsed.id}/season/${parsed.season}/watch/providers` : `/${parsed.kind}/${parsed.id}/watch/providers`;
+  return request<unknown>(path, {}, TTL.search);
+}
+
 const poster = (path: string | null | undefined, size: "w185" | "w500") => (path ? `${IMAGE}/${size}${path}` : null);
 
 /**

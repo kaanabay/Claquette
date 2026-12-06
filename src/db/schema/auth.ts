@@ -12,6 +12,8 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   username: text("username").unique(),
+  /** "Nerede izlenir": the country the person chose (ISO 3166-1, "DE"); empty = guessed per request. */
+  country: text("country"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

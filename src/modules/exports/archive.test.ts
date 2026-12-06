@@ -31,7 +31,7 @@ const doc = (kind: ExportDoc["kind"], title: string, items: ExportItem[]): Expor
 
 const data: AccountData = {
   exportedAt: new Date("2026-10-28T18:00:00Z"),
-  user: { name: "Kaan Abay", username: "kaan", email: "kaan@example.com", joinedAt: new Date("2026-10-16T10:00:00Z") },
+  user: { name: "Kaan Abay", username: "kaan", email: "kaan@example.com", joinedAt: new Date("2026-10-16T10:00:00Z"), country: "DE" },
   personalLists: [
     { doc: doc("list", "2026 Top 10", [item("İz Sürücü", { originalTitle: "Сталкер", internationalTitle: "Stalker", rank: 1 })]), visibility: "public" },
     { doc: doc("list", "2026 top 10", []), visibility: "private" },
@@ -127,6 +127,7 @@ describe("buildAccountArchive", () => {
   it("keeps a machine-readable copy of everything", () => {
     const json = JSON.parse(strFromU8(files["veriler.json"]));
     expect(json.user.email).toBe("kaan@example.com");
+    expect(json.user.country).toBe("DE");
     expect(json.groups[0].lists[0].items[0].myRating).toBe(9);
   });
 });

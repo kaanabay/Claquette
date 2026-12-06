@@ -29,6 +29,8 @@ import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatDuration, isMusic } from "@/modules/media/music";
 import { formatTitle, nativeTitle } from "@/modules/media/titles";
+import { WhereToWatch } from "@/modules/watch/components/where-to-watch";
+import { isWatchable } from "@/modules/watch/domain";
 
 export const metadata: Metadata = { title: "Öge" };
 
@@ -208,6 +210,7 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
               <ProgressPanel entryId={entry.id} title={formatTitle(media)} mediaType={media.mediaType} mine={mine} />
             </CardContent>
           </Card>
+          {isWatchable(media) && media.externalId ? <WhereToWatch userId={user.id} externalId={media.externalId} /> : null}
           {entry.isPoolCandidate && access.isParticipant ? (
             <Card>
               <CardHeader>

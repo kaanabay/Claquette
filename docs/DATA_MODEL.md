@@ -207,7 +207,7 @@ erDiagram
 ## Tablolar
 
 ### Kimlik (Better Auth)
-`users`, `sessions`, `accounts` (şifre hash'i burada), `verifications`, `rate_limits`. Alan adları Better Auth'un beklediği şekilde; uygulama açılırken Better Auth şemayı kontrol ediyor ve eksik alan varsa açık bir hata yazıyor. Kimlikler Better Auth'un ürettiği metin ID'ler, uygulamanın kendi tabloları UUID kullanıyor.
+`users`, `sessions`, `accounts` (şifre hash'i burada), `verifications`, `rate_limits`. Alan adları Better Auth'un beklediği şekilde; uygulama açılırken Better Auth şemayı kontrol ediyor ve eksik alan varsa açık bir hata yazıyor. Kimlikler Better Auth'un ürettiği metin ID'ler, uygulamanın kendi tabloları UUID kullanıyor. `users.country` uygulamanın kendi alanıdır (Better Auth okumaz): kişinin "Nerede izlenir" için seçtiği ülke (ISO 3166-1, ör. `DE`); boşsa ülke her istekte bağlantıdan tahmin edilir ve saklanmaz.
 
 ### Gruplar
 - **groups:** ad, açıklama, davet kodu (karıştırılabilecek harfler olmadan 8 karakter), saat dilimi ("bugün" ve tur sınırları buna göre).

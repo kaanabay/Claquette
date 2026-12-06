@@ -103,6 +103,13 @@ export default function AboutPage() {
             </p>
             <p>Apple Music, Apple Inc.&apos;in ticari markasıdır.</p>
           </Source>
+
+          <Source name="JustWatch" href="https://www.justwatch.com">
+            <p>
+              Film ve dizilerin hangi platformda izlenebildiği (abonelikle, ücretsiz, kiralık ya da satılık), TMDB üzerinden
+              JustWatch&apos;tan. “Nerede izlenir?” bölümü kaynağı her seferinde JustWatch olarak gösterir.
+            </p>
+          </Source>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
           Afiş, kapak ve açıklamaların hakları sahiplerine aittir. Elle eklenen içerik ve görsel adresleri kullanıcılardan gelir.
@@ -126,6 +133,13 @@ export default function AboutPage() {
             <span className="text-foreground">Dinleme bağlantıları:</span> albüm ve şarkılardaki Spotify ve YouTube Music
             bağlantıları o serviste sanatçıyı ve adı arar. Tıklayınca bu arama o servise gider; tıklamadıkça hiçbir şey
             gönderilmez ve bu servislerden veri alınmaz. Spotify ve YouTube Music sahiplerinin ticari markalarıdır.
+          </li>
+          <li>
+            <span className="text-foreground">Nerede izlenir:</span> bir film ya da dizinin TMDB kimliği bu uygulamanın sunucusu
+            üzerinden TMDB&apos;ye gider; cevap bütün ülkeleri içerir, senin ülkene göre süzme sunucuda yapılır, yani ülken TMDB&apos;ye
+            gitmez. Ülkeyi Hesabım&apos;dan seçersen hesabında saklanır. Seçmezsen barındırma servisi Vercel&apos;in bağlantından
+            çıkardığı ülke kodu (ör. TR) yalnız o istekte kullanılır ve saklanmaz; kod yoksa Türkiye seçilir. Platform logoları
+            tarayıcın tarafından image.tmdb.org&apos;dan yüklenir.
           </li>
           <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle

@@ -33,7 +33,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- static logo from /public */}
               <img src="/attribution/tmdb.svg" alt="TMDB" width={78} height={10} className="h-2.5 w-auto" />
             </a>
-            <span>· Google Books · Open Library · Apple Podcasts · Apple Music ·</span>
+            <span>· Google Books · Open Library · Apple Podcasts · Apple Music · JustWatch ·</span>
             <Link href="/about" className="font-medium text-foreground underline underline-offset-2">
               Kaynaklar ve atıflar
             </Link>
