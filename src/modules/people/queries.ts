@@ -19,7 +19,8 @@ import { searchText, type FilterKey } from "@/lib/search-text";
 import { describeActivity } from "@/modules/activity/describe";
 import { isSiteAdmin } from "@/modules/admin/access";
 import { todayIn } from "@/modules/challenges/domain/cadence";
-import { listMyLists, loadFinishedShelf, type FinishedRow } from "@/modules/lists/queries";
+import { loadDiary } from "@/modules/diary/queries";
+import { listMyLists, loadFinishedShelf, loadListsHolding, type FinishedRow } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
 import { activityKind, canViewProfile, countByType, type ActivityKind } from "./domain";
@@ -152,7 +153,7 @@ export async function getProfilePage(viewerId: string, personId: string) {
   const nothingVisible = !siteAdmin && visibleGroupIds.length === 0;
 
   const year = todayIn("Europe/Istanbul").slice(0, 4);
-  const [activityRows, nowRows, finished, ratings, publicLists] = await Promise.all([
+  const [activityRows, nowRows, finished, ratings, publicLists, diary] = await Promise.all([
     nothingVisible
       ? Promise.resolve([])
       : db
@@ -209,7 +210,13 @@ export async function getProfilePage(viewerId: string, personId: string) {
           .innerJoin(challenges, eq(challenges.id, entries.challengeId))
           .where(and(eq(entryProgress.userId, personId), inVisibleGroups(challenges.groupId))),
     listMyLists(personId, { publicOnly: true }),
+    loadDiary(personId, { groupIds: siteAdmin ? "all" : visibleGroupIds, viewerIsOwner: isSelf }),
   ]);
+  // Which of the diary's items the viewer keeps on their own lists ("Listeme ekle").
+  const holding = await loadListsHolding(
+    viewerId,
+    diary.map((row) => row.media.id),
+  );
 
   const history: HistoryItem[] = activityRows.slice(0, HISTORY_LIMIT).map((row) => {
     const sentence = describeActivity(row.type, row.data, true);
@@ -245,6 +252,9 @@ export async function getProfilePage(viewerId: string, personId: string) {
       ratingCount: rating?.total ?? 0,
     },
     publicLists,
+    /** The diary as the viewer may see it, newest first. */
+    diary,
+    holding: Object.fromEntries(holding),
   };
 }
 

@@ -139,6 +139,41 @@ export function finishedTable(rows: readonly FinishedExport[]): { columns: strin
   };
 }
 
+/** A diary row: every finish on its day, rewatches as rows of their own. */
+export type DiaryExport = Titled & {
+  seasonNumber: number | null;
+  year: number | null;
+  creators: string[];
+  type: string;
+  /** "2026-12-06" */
+  day: string;
+  rating: number | null;
+  rewatch: boolean;
+  note: string | null;
+  /** The list where: a shared list, a personal one; null when logged directly (or the list is gone). */
+  where: string | null;
+  /** Whether people sharing a group with the user see it on their profile. */
+  visibleToOthers: boolean;
+};
+
+export function diaryTable(rows: readonly DiaryExport[]): { columns: string[]; rows: Cell[][] } {
+  return {
+    columns: [...NAME_COLUMNS, "Yıl", "Yaratıcılar", "Tür", "Gün", "Puan", "Yeniden", "Not", "Nerede", "Kimler görür"],
+    rows: rows.map((row) => [
+      ...nameCells(row),
+      row.year,
+      row.creators.join(", ") || null,
+      row.type,
+      row.day,
+      row.rating,
+      row.rewatch ? "Evet" : null,
+      row.note,
+      row.where,
+      row.visibleToOthers ? "Grupların" : "Yalnız ben",
+    ]),
+  };
+}
+
 /** One line per item: "1. Stalker (İz Sürücü), 1979 — Andrei Tarkovsky". */
 function itemLine(doc: ExportDoc, item: ExportItem, index: number): string {
   const head = doc.kind === "list" ? `${item.rank ?? index + 1}. ` : "- ";

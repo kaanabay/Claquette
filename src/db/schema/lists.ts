@@ -56,10 +56,9 @@ export const listItems = pgTable(
   ],
 );
 
-// What a person finished outside the shared lists ("İzledim" on a personal list): one row per person and
-// catalog item, kept when the item leaves the list. The shared lists keep their own progress
-// (entry_progress); a profile shows both. Who else sees a mark follows the list it was marked on: a public
-// one shows it to the people the person shares a group with; a private one, or none, only to the person.
+// Superseded by the diary (diary_entries): migration 0012 copied every row there, and nothing reads or
+// writes this table any more. Kept for a release in case the copy needs checking; a later migration
+// drops it. (It held one "İzledim" mark per person and catalog item, its latest day only.)
 export const mediaFinishes = pgTable(
   "media_finishes",
   {

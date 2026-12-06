@@ -9,6 +9,7 @@ import { requireUser } from "@/modules/auth/session";
 import { fromDayValue } from "@/lib/short-date";
 import { readMediaToAdd } from "@/modules/media/input";
 import { isSortKey, type SortKey } from "@/modules/media/sort";
+import { diarySnapshotSchema } from "@/modules/diary/domain";
 import { LIST_VISIBILITIES } from "./domain";
 import { finishedNotice } from "./finishes";
 import {
@@ -253,21 +254,22 @@ export async function restoreListItemAction(item: RemovedListItem): Promise<Acti
   return undefined;
 }
 
-const finishChoiceSchema = z.object({ itemId: z.uuid(), day: daySchema, remove: z.boolean(), remember: z.boolean() });
+const finishChoiceSchema = z.object({ itemId: z.uuid(), day: daySchema, again: z.boolean(), remove: z.boolean(), remember: z.boolean() });
 
 /** Called directly from the "İzledim" dialog; hands back the notice and what its "Geri al" needs. */
 export async function finishListItemAction(input: {
   itemId: string;
   day: string;
+  again: boolean;
   remove: boolean;
   remember: boolean;
 }): Promise<{ error: string } | { notice: string; undo: FinishUndo }> {
   const user = await requireUser();
   const parsed = finishChoiceSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "İşaretlenemedi." };
-  const { itemId, day, remove, remember } = parsed.data;
+  const { itemId, day, again, remove, remember } = parsed.data;
   try {
-    const result = await finishListItem(user.id, itemId, { finishedAt: fromDayValue(day), remove, remember });
+    const result = await finishListItem(user.id, itemId, { day, again, remove, remember });
     refresh();
     return { notice: finishedNotice(result.title, result.mediaType, remove), undo: result.undo };
   } catch (error) {
@@ -275,8 +277,8 @@ export async function finishListItemAction(input: {
   }
 }
 
-/** "İşareti kaldır" in the dialog; hands back the mark for "Geri al". */
-export async function unfinishAction(mediaItemId: string): Promise<{ error: string } | { title: string; undo: FinishUndo }> {
+/** "İşareti kaldır" in the dialog; hands back the diary rows it took off (and how many) for "Geri al". */
+export async function unfinishAction(mediaItemId: string): Promise<{ error: string } | { title: string; count: number; undo: FinishUndo }> {
   const user = await requireUser();
   if (!z.uuid().safeParse(mediaItemId).success) return { error: "İşaret bulunamadı." };
   try {
@@ -290,7 +292,9 @@ export async function unfinishAction(mediaItemId: string): Promise<{ error: stri
 
 const finishUndoSchema = z.object({
   mediaItemId: z.uuid(),
-  previous: z.object({ finishedAt: z.coerce.date(), listId: z.uuid().nullable() }).nullable(),
+  created: z.uuid().nullable(),
+  changed: z.object({ id: z.uuid(), watchedOn: z.iso.date() }).nullable(),
+  deleted: z.array(diarySnapshotSchema).max(500),
   removed: removedItemSchema.nullable(),
   list: z.object({ id: z.uuid(), removeWhenFinished: z.boolean().nullable() }).nullable(),
 });

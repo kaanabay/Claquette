@@ -1,0 +1,74 @@
+import { NotebookPen } from "lucide-react";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { FilterEmpty, FilteredCount, ItemFilterBar, ItemFilterProvider } from "@/components/item-filter";
+import { PageSkeleton } from "@/components/page-skeleton";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, SectionTitle } from "@/components/ui/misc";
+import { requireUser } from "@/modules/auth/session";
+import { DiaryAddForm } from "@/modules/diary/components/diary-add-form";
+import { DiaryMonths } from "@/modules/diary/components/diary-rows";
+import { countTypes } from "@/modules/diary/domain";
+import { getDiaryPage } from "@/modules/diary/queries";
+
+export const metadata: Metadata = { title: "Günlüğüm" };
+
+export default function DiaryPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Diary />
+    </Suspense>
+  );
+}
+
+async function Diary() {
+  const user = await requireUser();
+  const { rows, mediaTypes, picks, holding, year, thisYear } = await getDiaryPage(user.id);
+  const keys = rows.map((row) => row.filterKey);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Günlüğüm</h1>
+        <p className="mt-1 text-muted-foreground">
+          İzlediğin, okuduğun, dinlediğin her şey, günüyle. Bir listede olması gerekmez; yeniden izlediğin de ayrı bir kayıt olur. Listelerinde “İzledim”
+          dediklerin ve ortak listelerde bitirdiklerin de burada.
+        </p>
+        {thisYear > 0 ? <p className="mt-2 text-sm">{`${year} yılında ${thisYear} kayıt`}</p> : null}
+      </div>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* First on a phone (adding is what the page is for), beside the rows on a wide screen. */}
+        <Card className="self-start lg:col-start-2 lg:row-start-1">
+          <CardHeader>
+            <CardTitle>Günlüğe ekle</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DiaryAddForm mediaTypes={mediaTypes} picks={picks} />
+          </CardContent>
+        </Card>
+        <ItemFilterProvider>
+          <section className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <SectionTitle>
+              Kayıtlar{" "}
+              <span className="font-normal text-muted-foreground">
+                (<FilteredCount items={keys} />)
+              </span>
+            </SectionTitle>
+            {rows.length > 0 ? (
+              <>
+                <ItemFilterBar items={keys} types={countTypes(rows)} searchLabel="Günlüğünde ara" className="mb-4" />
+                <DiaryMonths rows={rows} editable holding={holding} />
+                <FilterEmpty items={keys} />
+              </>
+            ) : (
+              <EmptyState icon={<NotebookPen />} title="Günlüğün boş">
+                Bitirdiğin bir şeyi yandan ekle; bir listede olması gerekmez.
+              </EmptyState>
+            )}
+          </section>
+        </ItemFilterProvider>
+      </div>
+    </div>
+  );
+}

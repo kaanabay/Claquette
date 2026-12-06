@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, eq, max, sql } from "drizzle-orm";
 import { db, type Executor, type Transaction } from "@/db";
-import { listItems, lists, mediaFinishes, mediaItems } from "@/db/schema";
+import { diaryEntries, listItems, lists, mediaItems } from "@/db/schema";
 import { AppError, type BatchResult } from "@/lib/action-state";
 import { isUuid } from "@/lib/utils";
 import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
@@ -9,6 +9,8 @@ import { titleColumns } from "@/modules/media/columns";
 import { formatTitle } from "@/modules/media/titles";
 import type { SortKey } from "@/modules/media/sort";
 import { isSameItemSet, MAX_LIST_ITEMS, type ListVisibility } from "./domain";
+import { isRewatch, type DiarySnapshot } from "@/modules/diary/domain";
+import { entriesFor, restoreDiaryEntries, snapshotOf } from "@/modules/diary/service";
 import { rememberedChoice } from "./finishes";
 
 export type ListFields = { title: string; description: string | null; visibility: ListVisibility; isRanked: boolean };
@@ -198,23 +200,30 @@ export async function restoreListItem(userId: string, item: RemovedListItem): Pr
   });
 }
 
-/** What "Geri al" needs after a mark changed: the mark before (or none), the item if it left its list, what the list remembered. */
+/**
+ * What "Geri al" needs after a mark changed: the diary row it wrote (`created`), the row whose day it
+ * moved (`changed`, with the day before), the rows it deleted, the item if it left its list, and what the
+ * list remembered.
+ */
 export type FinishUndo = {
   mediaItemId: string;
-  previous: { finishedAt: Date; listId: string | null } | null;
+  created: string | null;
+  changed: { id: string; watchedOn: string } | null;
+  deleted: DiarySnapshot[];
   removed: RemovedListItem | null;
   list: { id: string; removeWhenFinished: boolean | null } | null;
 };
 
 /**
- * Marks a list item finished on `finishedAt` ("İzledim"; again = another day). The mark is the
- * person's, for the catalog item: with `remove` the item also leaves the list and the mark stays.
- * With `remember` the list keeps that choice for the next time; without it the list forgets any.
+ * Marks a list item finished on `day` ("İzledim"). The mark is the person's, for the catalog item: a
+ * diary row (`diary_entries`) marked on this list. Marking it again changes the day of the latest row,
+ * unless `again` asks for another one (a rewatch). With `remove` the item also leaves the list and the
+ * mark stays. With `remember` the list keeps that choice for the next time; without it the list forgets any.
  */
 export async function finishListItem(
   userId: string,
   itemId: string,
-  choice: { finishedAt: Date; remove: boolean; remember: boolean },
+  choice: { day: string; again: boolean; remove: boolean; remember: boolean },
 ): Promise<{ title: string; mediaType: string; undo: FinishUndo }> {
   const owned = await requireOwnItem(userId, itemId);
   const undo = await db.transaction(async (tx) => {
@@ -226,17 +235,28 @@ export async function finishListItem(
     const [item] = await tx.select().from(listItems).where(eq(listItems.id, itemId));
     if (!list || list.ownerId !== userId || !item) throw new AppError("Öge bulunamadı.");
 
-    const [previous] = await tx
-      .select({ finishedAt: mediaFinishes.finishedAt, listId: mediaFinishes.listId })
-      .from(mediaFinishes)
-      .where(and(eq(mediaFinishes.userId, userId), eq(mediaFinishes.mediaItemId, item.mediaItemId)));
-    await tx
-      .insert(mediaFinishes)
-      .values({ userId, mediaItemId: item.mediaItemId, listId: item.listId, finishedAt: choice.finishedAt })
-      .onConflictDoUpdate({
-        target: [mediaFinishes.userId, mediaFinishes.mediaItemId],
-        set: { listId: item.listId, finishedAt: choice.finishedAt, updatedAt: new Date() },
-      });
+    const rows = await entriesFor(tx, userId, item.mediaItemId);
+    const latest = rows[0];
+    let created: string | null = null;
+    let changed: FinishUndo["changed"] = null;
+    if (latest && !choice.again) {
+      changed = { id: latest.id, watchedOn: latest.watchedOn };
+      await tx.update(diaryEntries).set({ watchedOn: choice.day }).where(eq(diaryEntries.id, latest.id));
+    } else {
+      const [row] = await tx
+        .insert(diaryEntries)
+        .values({
+          userId,
+          mediaItemId: item.mediaItemId,
+          watchedOn: choice.day,
+          rewatch: isRewatch(choice.again && latest !== undefined, rows.map((row) => row.watchedOn), choice.day),
+          listId: item.listId,
+          // A row marked on a list follows the list's visibility; private once the list is gone.
+          isPrivate: true,
+        })
+        .returning({ id: diaryEntries.id });
+      created = row.id;
+    }
 
     const remembered = rememberedChoice(choice.remove, choice.remember);
     const changedList = remembered !== list.removeWhenFinished;
@@ -247,7 +267,9 @@ export async function finishListItem(
     }
     return {
       mediaItemId: item.mediaItemId,
-      previous: previous ?? null,
+      created,
+      changed,
+      deleted: [],
       removed: choice.remove ? item : null,
       list: changedList ? { id: item.listId, removeWhenFinished: list.removeWhenFinished } : null,
     };
@@ -259,27 +281,29 @@ export async function finishListItem(
   return { title: media ? formatTitle(media) : "Öge", mediaType: media?.mediaType ?? "other", undo };
 }
 
-/** Takes a mark off ("İşareti kaldır") and hands it back for "Geri al". */
-export async function unfinish(userId: string, mediaItemId: string): Promise<{ title: string; undo: FinishUndo }> {
+/**
+ * Takes a mark off ("İşareti kaldır"): every diary row of the person for the item goes, since the item
+ * no longer counts as finished. Hands them back for "Geri al", with how many there were.
+ */
+export async function unfinish(userId: string, mediaItemId: string): Promise<{ title: string; count: number; undo: FinishUndo }> {
   if (!isUuid(mediaItemId)) throw new AppError("İşaret bulunamadı.");
-  const [previous] = await db
-    .delete(mediaFinishes)
-    .where(and(eq(mediaFinishes.userId, userId), eq(mediaFinishes.mediaItemId, mediaItemId)))
-    .returning({ finishedAt: mediaFinishes.finishedAt, listId: mediaFinishes.listId });
-  if (!previous) throw new AppError("İşaret bulunamadı.");
+  const deleted = await db
+    .delete(diaryEntries)
+    .where(and(eq(diaryEntries.userId, userId), eq(diaryEntries.mediaItemId, mediaItemId)))
+    .returning();
+  if (deleted.length === 0) throw new AppError("İşaret bulunamadı.");
   const [media] = await db.select(titleColumns).from(mediaItems).where(eq(mediaItems.id, mediaItemId));
-  return { title: media ? formatTitle(media) : "Öge", undo: { mediaItemId, previous, removed: null, list: null } };
-}
-
-async function ownsList(userId: string, listId: string): Promise<boolean> {
-  const [list] = await db.select({ ownerId: lists.ownerId }).from(lists).where(eq(lists.id, listId)).limit(1);
-  return list?.ownerId === userId;
+  return {
+    title: media ? formatTitle(media) : "Öge",
+    count: deleted.length,
+    undo: { mediaItemId, created: null, changed: null, deleted: deleted.map(snapshotOf), removed: null, list: null },
+  };
 }
 
 /**
- * "Geri al" after a mark or its removal: the item back on its list, what the list remembered, the
- * mark as it was (or none). The data comes back from the browser, which is fine: it only touches the
- * person's own mark and lists, with values they could set themselves.
+ * "Geri al" after a mark or its removal: the item back on its list, what the list remembered, the diary
+ * as it was. The data comes back from the browser, which is fine: it only touches the person's own rows
+ * and lists, with values they could set themselves.
  */
 export async function undoFinish(userId: string, undo: FinishUndo): Promise<void> {
   if (undo.removed) await restoreListItem(userId, undo.removed);
@@ -287,20 +311,13 @@ export async function undoFinish(userId: string, undo: FinishUndo): Promise<void
     await requireOwnList(userId, undo.list.id);
     await db.update(lists).set({ removeWhenFinished: undo.list.removeWhenFinished }).where(eq(lists.id, undo.list.id));
   }
-  const mark = and(eq(mediaFinishes.userId, userId), eq(mediaFinishes.mediaItemId, undo.mediaItemId));
-  if (!undo.previous) {
-    await db.delete(mediaFinishes).where(mark);
-    return;
-  }
-  // A mark only ever points at one of the person's own lists.
-  const listId = undo.previous.listId && (await ownsList(userId, undo.previous.listId)) ? undo.previous.listId : null;
-  await db
-    .insert(mediaFinishes)
-    .values({ userId, mediaItemId: undo.mediaItemId, listId, finishedAt: undo.previous.finishedAt })
-    .onConflictDoUpdate({
-      target: [mediaFinishes.userId, mediaFinishes.mediaItemId],
-      set: { listId, finishedAt: undo.previous.finishedAt, updatedAt: new Date() },
-    });
+  const own = (id: string) => and(eq(diaryEntries.id, id), eq(diaryEntries.userId, userId), eq(diaryEntries.mediaItemId, undo.mediaItemId));
+  if (undo.created) await db.delete(diaryEntries).where(own(undo.created));
+  if (undo.changed) await db.update(diaryEntries).set({ watchedOn: undo.changed.watchedOn }).where(own(undo.changed.id));
+  await restoreDiaryEntries(
+    userId,
+    undo.deleted.filter((snapshot) => snapshot.mediaItemId === undo.mediaItemId),
+  );
 }
 
 export async function updateListItemNote(userId: string, itemId: string, note: string | null): Promise<void> {

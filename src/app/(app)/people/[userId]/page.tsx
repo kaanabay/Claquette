@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/dates";
 import { getCurrentUser, requireUser } from "@/modules/auth/session";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { formatRating } from "@/modules/entries/labels";
+import { DiaryLog } from "@/modules/diary/components/diary-rows";
 import { ListCard } from "@/modules/lists/components/list-card";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
@@ -40,7 +41,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
   const data = await getProfilePage(user.id, userId);
   // Someone who shares no group with the viewer looks exactly like nobody.
   if (!data) notFound();
-  const { person, isSelf, viaSiteAdmin, sharedGroups, history, historyTruncated, now, finished, stats, publicLists } = data;
+  const { person, isSelf, viaSiteAdmin, sharedGroups, history, historyTruncated, now, finished, stats, publicLists, diary, holding } = data;
   const finishedKeys = finished.map((row) => row.filterKey);
 
   const kinds = ACTIVITY_KINDS.map((kind) => ({ slug: kind.slug, label: kind.label, count: history.filter((item) => item.kind === kind.slug).length })).filter(
@@ -85,7 +86,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
         <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
           {isSelf
-            ? "Profilin, gruplarındaki kişilere böyle görünür: herkes yalnızca kendi de üye olduğu gruplardakini görür. Gizli listelerin ve kişisel notların görünmez; gizli listelerinde “İzledim” dediklerini yalnız sen görürsün."
+            ? "Profilin, gruplarındaki kişilere böyle görünür: herkes yalnızca kendi de üye olduğu gruplardakini görür. Gizli listelerin ve kişisel notların görünmez; gizli listelerinde “İzledim” dediklerini ve günlüğünde “Yalnız ben göreyim” dediklerini yalnız sen görürsün."
             : "Bu profile site yöneticisi olarak bakıyorsun; ortak bir grubunuz yok."}
         </p>
       ) : null}
@@ -143,6 +144,30 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
               )}
             </Fold>
           </ItemFilterProvider>
+
+          <Fold
+            remember="profile-diary"
+            title={
+              <>
+                {isSelf ? "Günlüğün" : "Günlüğü"} <span className="font-normal text-muted-foreground">({diary.length})</span>
+              </>
+            }
+            action={
+              isSelf ? (
+                <Link href="/diary" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  Günlüğüne git
+                </Link>
+              ) : null
+            }
+          >
+            {diary.length > 0 ? (
+              <DiaryLog rows={diary} editable={false} holding={holding} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {isSelf ? "Günlüğün boş. Bitirdiğin bir şeyi Günlük sayfasından ekleyebilirsin; bir listede olması gerekmez." : "Günlüğünde görünen bir kayıt yok."}
+              </p>
+            )}
+          </Fold>
 
           <Fold remember="profile-history" title="Geçmiş">
             <ItemFilterProvider>

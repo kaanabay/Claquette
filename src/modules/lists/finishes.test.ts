@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishDefaults, finishedNotice, itemFinish, latestFinishes, markIsVisible, rememberedChoice } from "./finishes";
+import { finishDefaults, finishedNotice, itemFinish, latestFinishes, rememberedChoice } from "./finishes";
 
 const day = (iso: string) => new Date(`${iso}T12:00:00+03:00`);
 
@@ -59,15 +59,5 @@ describe("latestFinishes", () => {
       { mediaItemId: "a", finishedAt: day("2026-04-01"), from: "shared" },
     ];
     expect(latestFinishes(rows).map((row) => `${row.mediaItemId}:${row.from}`)).toEqual(["a:shared", "b:shared"]);
-  });
-});
-
-describe("markIsVisible", () => {
-  it("shows others only the marks made on a public list", () => {
-    expect(markIsVisible(true, "private")).toBe(true);
-    expect(markIsVisible(true, null)).toBe(true);
-    expect(markIsVisible(false, "public")).toBe(true);
-    expect(markIsVisible(false, "private")).toBe(false);
-    expect(markIsVisible(false, null)).toBe(false);
   });
 });

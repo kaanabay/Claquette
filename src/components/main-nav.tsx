@@ -1,4 +1,4 @@
-import { Bookmark, Users } from "lucide-react";
+import { Bookmark, NotebookPen, Users } from "lucide-react";
 import Link from "next/link";
 
 const LINK =
@@ -13,6 +13,9 @@ export function MainNav() {
     <nav aria-label="Ana menü" className="flex items-center gap-1 text-sm">
       <Link href="/lists" className={LINK} title="Listelerim">
         <Bookmark className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Listelerim</span>
+      </Link>
+      <Link href="/diary" className={LINK} title="Günlüğüm">
+        <NotebookPen className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Günlük</span>
       </Link>
       <Link href="/people" className={LINK} title="Kişiler">
         <Users className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Kişiler</span>

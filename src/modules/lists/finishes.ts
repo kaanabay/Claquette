@@ -1,7 +1,8 @@
 // "İzledim" on a personal list, as pure rules. A mark belongs to the person and the catalog item, not
-// to the list: the film shows as watched in every list of theirs that holds it, and stays on their
-// profile after it leaves the list. The shared lists keep their own progress (entry_progress); both
-// count as finished, and a page that says "finished" reads both.
+// to the list: it is a row of their diary (src/modules/diary), the film shows as watched in every list
+// of theirs that holds it, and it stays on their profile after it leaves the list. The shared lists
+// keep their own progress (entry_progress); both count as finished, and a page that says "finished"
+// reads both. Who else sees a mark: `entryIsVisible` (diary/domain.ts).
 
 /** How the "İzledim" dialog starts on a list: as the owner chose last time there, if they asked to remember. */
 export function finishDefaults(remembered: boolean | null): { remove: boolean; remember: boolean } {
@@ -48,10 +49,3 @@ export function latestFinishes<T extends { mediaItemId: string; finishedAt: Date
   }
   return [...latest.values()].sort((a, b) => b.finishedAt.getTime() - a.finishedAt.getTime());
 }
-
-/**
- * Whether a mark shows to someone else (on a profile): only one made on a list that is public now.
- * A mark from a private list, or from one deleted since, is the person's alone.
- */
-export const markIsVisible = (viewerIsOwner: boolean, listVisibility: "private" | "public" | null): boolean =>
-  viewerIsOwner || listVisibility === "public";

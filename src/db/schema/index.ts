@@ -6,5 +6,6 @@ export * from "./challenges";
 export * from "./entries";
 export * from "./activity";
 export * from "./lists";
+export * from "./diary";
 export * from "./boards";
 export * from "./notifications";

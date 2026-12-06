@@ -62,6 +62,23 @@ const data: AccountData = {
       where: "İzlenecekler",
     },
   ],
+  diary: [
+    {
+      title: "İz Sürücü",
+      originalTitle: "Сталкер",
+      internationalTitle: "Stalker",
+      seasonNumber: null,
+      year: 1979,
+      creators: ["Andrei Tarkovsky"],
+      type: "Film",
+      day: "2026-11-02",
+      rating: 9,
+      rewatch: true,
+      note: "Yine çok iyi.",
+      where: null,
+      visibleToOthers: false,
+    },
+  ],
   notes: [{ group: "Pazar Sineması", list: "Auteur Sineması", item: "Persona", visibility: "private", isSpoiler: false, body: "Finali tekrar izle.", createdAt: new Date() }],
 };
 
@@ -73,6 +90,7 @@ describe("buildAccountArchive", () => {
       "BENIOKU.txt",
       "bitirdiklerim.csv",
       "claquette-verilerim.xlsx",
+      "gunlugum.csv",
       "kisisel-listeler/2026-top-10-2.csv",
       "kisisel-listeler/2026-top-10-2.txt",
       "kisisel-listeler/2026-top-10.csv",
@@ -96,10 +114,14 @@ describe("buildAccountArchive", () => {
     expect(strFromU8(files["bitirdiklerim.csv"])).toContain("Stalker,İz Sürücü,Сталкер,,1979,Andrei Tarkovsky,Film,2026-10-24,İzlenecekler");
   });
 
+  it("keeps the diary, each watch on its own row", () => {
+    expect(strFromU8(files["gunlugum.csv"])).toContain("Stalker,İz Sürücü,Сталкер,,1979,Andrei Tarkovsky,Film,2026-11-02,9,Evet,Yine çok iyi.,,Yalnız ben");
+  });
+
   it("holds one workbook sheet per list plus contents, notes and boards", () => {
     const workbook = unzipSync(files["claquette-verilerim.xlsx"]);
     const names = [...strFromU8(workbook["xl/workbook.xml"]).matchAll(/<sheet name="([^"]+)"/g)].map((match) => match[1]);
-    expect(names).toEqual(["İçindekiler", "2026 Top 10", "2026 top 10 (2)", "Auteur Sineması", "Bitirdiklerim", "Notlarım", "Pano"]);
+    expect(names).toEqual(["İçindekiler", "2026 Top 10", "2026 top 10 (2)", "Auteur Sineması", "Bitirdiklerim", "Günlüğüm", "Notlarım", "Pano"]);
   });
 
   it("keeps a machine-readable copy of everything", () => {

@@ -4,25 +4,27 @@ import { db } from "@/db";
 import {
   challengeParticipants,
   challenges,
+  diaryEntries,
   entries,
   entryProgress,
   groupMembers,
   groups,
   listItems,
   lists,
-  mediaFinishes,
   mediaItems,
   mediaTypes,
   users,
 } from "@/db/schema";
 import { searchText, type FilterKey } from "@/lib/search-text";
+import { fromDayValue } from "@/lib/short-date";
 import { isUuid } from "@/lib/utils";
+import { entryIsVisible } from "@/modules/diary/domain";
 import { titleColumns } from "@/modules/media/columns";
 import { describeExisting } from "@/modules/media/keys";
 import { type SortKey, sortRows } from "@/modules/media/sort";
 import type { CatalogPick } from "@/modules/media/types";
 import { addTargetsOf, canViewList, describeItemCounts } from "./domain";
-import { itemFinish, latestFinishes, markIsVisible, type ItemFinish } from "./finishes";
+import { itemFinish, latestFinishes, type ItemFinish } from "./finishes";
 import type { PickCandidate } from "./random-pick";
 
 const COVERS_PER_CARD = 4;
@@ -205,14 +207,18 @@ export type ListPageData = NonNullable<Awaited<ReturnType<typeof getListPage>>>;
 /** Progress rows in shared lists that count as finished for a person. */
 const finishedInSharedLists = (userId: string) => and(eq(entryProgress.userId, userId), eq(entryProgress.status, "completed"));
 
-/** What of these catalog items a person finished: marked on a personal list, or in a shared list of a group they are in. */
+/**
+ * What of these catalog items a person finished: in their diary (an "İzledim" mark shows its latest day),
+ * or in a shared list of a group they are in.
+ */
 async function loadItemFinishes(userId: string, mediaItemIds: string[]): Promise<Map<string, ItemFinish>> {
   if (mediaItemIds.length === 0) return new Map();
-  const [marks, shared] = await Promise.all([
+  const [diary, shared] = await Promise.all([
     db
-      .select({ mediaItemId: mediaFinishes.mediaItemId, finishedAt: mediaFinishes.finishedAt })
-      .from(mediaFinishes)
-      .where(and(eq(mediaFinishes.userId, userId), inArray(mediaFinishes.mediaItemId, mediaItemIds))),
+      .select({ mediaItemId: diaryEntries.mediaItemId, day: sql<string>`max(${diaryEntries.watchedOn})` })
+      .from(diaryEntries)
+      .where(and(eq(diaryEntries.userId, userId), inArray(diaryEntries.mediaItemId, mediaItemIds)))
+      .groupBy(diaryEntries.mediaItemId),
     db
       .select({
         mediaItemId: entries.mediaItemId,
@@ -227,10 +233,11 @@ async function loadItemFinishes(userId: string, mediaItemIds: string[]): Promise
       .innerJoin(groupMembers, and(eq(groupMembers.groupId, challenges.groupId), eq(groupMembers.userId, userId)))
       .where(and(finishedInSharedLists(userId), inArray(entries.mediaItemId, mediaItemIds))),
   ]);
+  const marks = new Map(diary.map((row) => [row.mediaItemId, { finishedAt: fromDayValue(row.day) }]));
   const result = new Map<string, ItemFinish>();
   for (const id of new Set(mediaItemIds)) {
     const finish = itemFinish(
-      marks.find((mark) => mark.mediaItemId === id),
+      marks.get(id),
       shared
         .filter((row) => row.mediaItemId === id)
         .map((row) => ({ entryId: row.entryId, challengeTitle: row.challengeTitle, finishedAt: row.completedAt ?? row.updatedAt })),
@@ -250,10 +257,10 @@ const shelfMedia = {
   mediaType: mediaItems.mediaType,
 };
 
-/** Catalog items a person finished: marked on a personal list, or completed in a shared list of a group they are in. */
+/** Catalog items a person finished: in their diary, or completed in a shared list of a group they are in. */
 async function finishedMediaIds(userId: string): Promise<string[]> {
   const [marks, shared] = await Promise.all([
-    db.select({ id: mediaFinishes.mediaItemId }).from(mediaFinishes).where(eq(mediaFinishes.userId, userId)),
+    db.selectDistinct({ id: diaryEntries.mediaItemId }).from(diaryEntries).where(eq(diaryEntries.userId, userId)),
     db
       .select({ id: entries.mediaItemId })
       .from(entryProgress)
@@ -333,15 +340,15 @@ export type FinishedRow = {
     mediaType: string;
   };
   type: { icon: string; label: string };
-  /** An item of a shared list, or a mark made on a personal list (whose list is null once deleted). */
+  /** An item of a shared list, or a diary row: marked on a personal list (null once deleted) or logged directly ("Günlük"). */
   source: { kind: "shared"; entryId: string; title: string } | { kind: "list"; listId: string | null; title: string | null };
 };
 
 /**
  * Everything a person finished, one row per catalog item at its latest finish, newest first: what
- * they finished in shared lists and what they marked on personal lists. `groupIds`: the groups whose
- * shared lists count ("all" for the site admin); `privateMarks`: whether marks made on private (or
- * deleted) lists count, which only the person may see.
+ * they finished in shared lists and what is in their diary (marked on personal lists, or logged
+ * directly). `groupIds`: the groups whose shared lists count ("all" for the site admin);
+ * `privateMarks`: whether the diary's private rows count (`entryIsVisible`), which only the person may see.
  */
 export async function loadFinishedShelf(
   personId: string,
@@ -370,16 +377,17 @@ export async function loadFinishedShelf(
       .select({
         media: shelfMedia,
         type: { icon: mediaTypes.icon, label: mediaTypes.label },
-        finishedAt: mediaFinishes.finishedAt,
+        day: diaryEntries.watchedOn,
         listId: lists.id,
         listTitle: lists.title,
         visibility: lists.visibility,
+        isPrivate: diaryEntries.isPrivate,
       })
-      .from(mediaFinishes)
-      .innerJoin(mediaItems, eq(mediaItems.id, mediaFinishes.mediaItemId))
+      .from(diaryEntries)
+      .innerJoin(mediaItems, eq(mediaItems.id, diaryEntries.mediaItemId))
       .innerJoin(mediaTypes, eq(mediaTypes.slug, mediaItems.mediaType))
-      .leftJoin(lists, eq(lists.id, mediaFinishes.listId))
-      .where(eq(mediaFinishes.userId, personId)),
+      .leftJoin(lists, eq(lists.id, diaryEntries.listId))
+      .where(eq(diaryEntries.userId, personId)),
   ]);
   return latestFinishes<FinishedRow>([
     ...shared.map((row) => ({
@@ -390,13 +398,13 @@ export async function loadFinishedShelf(
       source: { kind: "shared" as const, entryId: row.entryId, title: row.challengeTitle },
     })),
     ...marks
-      .filter((row) => markIsVisible(scope.privateMarks, row.visibility))
+      .filter((row) => entryIsVisible(scope.privateMarks, { listId: row.listId, listVisibility: row.visibility, isPrivate: row.isPrivate }))
       .map((row) => ({
         mediaItemId: row.media.id,
-        finishedAt: row.finishedAt,
+        finishedAt: fromDayValue(row.day),
         media: row.media,
         type: row.type,
-        source: { kind: "list" as const, listId: row.listId, title: row.listTitle },
+        source: { kind: "list" as const, listId: row.listId, title: row.listTitle ?? "Günlük" },
       })),
   ]);
 }

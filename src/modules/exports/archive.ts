@@ -4,6 +4,8 @@ import {
   type Cell,
   type ExportDoc,
   fileSlug,
+  type DiaryExport,
+  diaryTable,
   type FinishedExport,
   finishedTable,
   formatDay,
@@ -34,8 +36,10 @@ export type AccountData = {
     /** The group's own board first, then one per shared list that has notes. */
     boards: { name: string; notes: BoardNoteExport[] }[];
   }[];
-  /** Everything the user finished, newest first: in shared lists, and marked on personal lists (private ones included). */
+  /** Everything the user finished, newest first: in shared lists, and in their diary (private rows included). */
   finished: FinishedExport[];
+  /** The diary, newest first: every finish on its day, rewatches included (private rows too). */
+  diary: DiaryExport[];
   /** Notes the user wrote on items of shared lists (private ones included). */
   notes: { group: string; list: string; item: string; visibility: "private" | "shared"; isSpoiler: boolean; body: string; createdAt: Date }[];
 };
@@ -73,7 +77,8 @@ function readme(data: AccountData): string {
     "- claquette-verilerim.xlsx: her liste ayrı bir sayfada; notların ve panolar da ayrı sayfalarda.",
     "- kisisel-listeler/: kişisel listelerin, her biri .csv ve .txt olarak.",
     "- ortak-listeler/<grup>/: üyesi olduğun gruplardaki ortak listelerin tüm ögeleri, kendi durumun ve puanınla.",
-    "- bitirdiklerim.csv: bitirdiğin her şey, günüyle: ortak listelerde bitirdiklerin ve kişisel listelerinde “İzledim” dediklerin.",
+    "- bitirdiklerim.csv: bitirdiğin her şey, günüyle: ortak listelerde bitirdiklerin ve günlüğündekiler (kişisel listelerinde “İzledim” dediklerin dahil), öge başına bir satır.",
+    "- gunlugum.csv: günlüğün; her izleme ayrı satır (yeniden izlemeler dahil), puanı, notu ve kimlerin gördüğüyle.",
     "- pano/<grup>/: grup ve liste panolarındaki notlar.",
     "- notlarim.txt: ögelere yazdığın notlar (yalnız sana görünenler dahil).",
     "- veriler.json: hepsi, programların okuyabileceği biçimde.",
@@ -141,12 +146,14 @@ export function buildAccountArchive(data: AccountData): Uint8Array {
       { name: "İçindekiler", columns: ["Liste", "Tür", "Grup", "Öge sayısı"], rows: contents },
       ...listSheets,
       { name: "Bitirdiklerim", ...finishedTable(data.finished) },
+      { name: "Günlüğüm", ...diaryTable(data.diary) },
       { name: "Notlarım", columns: ["Grup", "Liste", "Öge", "Görünürlük", "Spoiler", "Tarih", "Not"], rows: noteRows },
       { name: "Pano", columns: ["Grup", "Pano", "Başlık", "Not", "Yazan", "Sabit", "Eklenme", "Düzenlenme"], rows: boardRows },
     ]),
   );
 
   add("bitirdiklerim.csv", tableToCsv(finishedTable(data.finished)));
+  add("gunlugum.csv", tableToCsv(diaryTable(data.diary)));
   add(
     "notlarim.txt",
     data.notes.length === 0

@@ -24,9 +24,10 @@ const pill = "h-7 w-fit max-w-full px-2.5";
 
 /**
  * "İzledim" on the owner's row. It opens a dialog that asks the day and whether the item leaves the
- * list; the list may remember that choice, but nothing happens before "Kaydet". A marked item shows its
- * day and opens the same dialog to change it or take the mark off. One finished in a shared list links
- * there (its progress is kept in that list).
+ * list; the list may remember that choice, but nothing happens before "Kaydet". The mark is a row of the
+ * person's diary. A marked item shows its latest day and opens the same dialog to change that day, log it
+ * again (a rewatch: another diary row) or take the mark off. One finished in a shared list links there
+ * (its progress is kept in that list).
  */
 export function FinishControl({ item, remembered }: { item: Item; remembered: boolean | null }) {
   const [open, setOpen] = useState(false);
@@ -100,7 +101,13 @@ function FinishForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const choice = { itemId: item.id, day: String(data.get("day") ?? ""), remove: data.get("remove") === "on", remember: data.get("remember") === "on" };
+    const choice = {
+      itemId: item.id,
+      day: String(data.get("day") ?? ""),
+      again: data.get("again") === "on",
+      remove: data.get("remove") === "on",
+      remember: data.get("remember") === "on",
+    };
     setError(null);
     startTransition(async () => {
       const result = await finishListItemAction(choice);
@@ -122,7 +129,10 @@ function FinishForm({
         return;
       }
       close();
-      offerUndo(`“${result.title}” için “${label}” işaretin kaldırıldı.`, result.undo);
+      offerUndo(
+        `“${result.title}” için “${label}” işaretin kaldırıldı${result.count > 1 ? `; günlüğündeki ${result.count} kaydı da silindi` : ""}.`,
+        result.undo,
+      );
     });
   }
 
@@ -133,7 +143,9 @@ function FinishForm({
           <MediaTitle media={item.media} />
         </h2>
         <p className="text-sm text-muted-foreground">
-          {marked ? `“${label}” olarak işaretli. Günü değiştirebilir ya da işareti kaldırabilirsin.` : `“${label}” olarak işaretle. Profilinde, bitirdiklerinin arasında görünür.`}
+          {marked
+            ? `“${label}” olarak işaretli. Günü değiştirebilir, yeniden ${label.toLocaleLowerCase("tr")} diye günlüğüne yeni bir kayıt ekleyebilir ya da işareti kaldırabilirsin.`
+            : `“${label}” olarak işaretle. Günlüğüne ve profilinde bitirdiklerinin arasına girer.`}
         </p>
       </div>
       <div className="flex flex-col gap-2">
@@ -148,6 +160,15 @@ function FinishForm({
           className="w-auto"
         />
       </div>
+      {marked ? (
+        <label className="flex items-start gap-2.5 text-sm">
+          <Checkbox name="again" className="mt-0.5" />
+          <span>
+            <span className="block font-medium">{`Yeniden ${label.toLocaleLowerCase("tr")}`}</span>
+            <span className="block text-xs text-muted-foreground">Günlüğüne bu gün için yeni bir kayıt ekler. Seçmezsen son kaydın günü değişir.</span>
+          </span>
+        </label>
+      ) : null}
       <label className="flex items-start gap-2.5 text-sm">
         <Checkbox name="remove" defaultChecked={defaults.remove} className="mt-0.5" />
         <span>

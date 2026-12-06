@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { boardNotes, challenges, entries, groupMembers, groups, mediaItems, notes, users } from "@/db/schema";
+import { loadDiary } from "@/modules/diary/queries";
 import { listMyLists, loadFinishedShelf } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { formatTitle } from "@/modules/media/titles";
@@ -29,7 +30,7 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
   ]);
   const groupIds = memberships.map((group) => group.id);
 
-  const [personalDocs, sharedLists, boardRows, noteRows, finished] = await Promise.all([
+  const [personalDocs, sharedLists, boardRows, noteRows, finished, diary] = await Promise.all([
     Promise.all(myLists.map((list) => getListExport(userId, list.id))),
     groupIds.length
       ? db
@@ -74,6 +75,7 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       .where(eq(notes.authorId, userId))
       .orderBy(asc(notes.createdAt)),
     loadFinishedShelf(userId, { groupIds, privateMarks: true }),
+    loadDiary(userId, { groupIds, viewerIsOwner: true }),
   ]);
 
   const sharedDocs = await Promise.all(sharedLists.map((list) => getChallengeExport(userId, list.id)));
@@ -114,6 +116,22 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       type: row.type.label,
       finishedAt: row.finishedAt,
       where: row.source.title,
+    })),
+    diary: diary.map((row) => ({
+      title: row.media.title,
+      originalTitle: row.media.originalTitle,
+      internationalTitle: row.media.internationalTitle,
+      seasonNumber: row.media.seasonNumber,
+      year: row.media.year,
+      creators: row.media.creators,
+      type: row.type.label,
+      day: row.day,
+      rating: row.rating,
+      rewatch: row.rewatch,
+      note: row.note,
+      where: row.source.kind === "shared" ? row.source.title : row.source.listTitle,
+      // Shared lists are seen by their group anyway.
+      visibleToOthers: row.source.kind === "shared" || row.source.visibleToOthers,
     })),
     notes: noteRows.map((row) => ({
       group: row.group,
