@@ -1,9 +1,11 @@
 import { isLatinText } from "../titles";
 import { matchesPerson } from "./matching";
 import {
+  apiAddress,
   fetchJson,
   TTL,
   yearOf,
+  type FoundTitle,
   type MediaDetails,
   type MediaProvider,
   type MediaSearchResult,
@@ -105,7 +107,7 @@ export function internationalTitleOf(original: string | null, english: string | 
 
 function request<T>(path: string, params: Record<string, string>, revalidate: number): Promise<T> {
   const key = process.env.TMDB_API_KEY ?? "";
-  const url = new URL(API + path);
+  const url = new URL(apiAddress(API, "tmdb") + path);
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
   const headers: Record<string, string> = { accept: "application/json" };
   // Accept both credential types TMDB hands out: the v4 read token (a JWT) or the v3 key.
@@ -127,6 +129,24 @@ export async function tmdbWatchProviders(externalId: string): Promise<unknown> {
 }
 
 const poster = (path: string | null | undefined, size: "w185" | "w500") => (path ? `${IMAGE}/${size}${path}` : null);
+
+/**
+ * Films answering a title (in that year, when given), by their English names as Letterboxd shows them:
+ * what an import matches a Letterboxd film against. At most ten, TMDB's order.
+ */
+export async function tmdbFindMovies(title: string, year: number | null): Promise<FoundTitle[]> {
+  const params: Record<string, string> = { query: title, include_adult: "false", language: "en-US" };
+  if (year) params.year = String(year);
+  const data = await request<{ results: SearchItem[] }>("/search/movie", params, TTL.search);
+  return data.results.slice(0, 10).map((item) => ({
+    externalId: `movie:${item.id}`,
+    title: item.title ?? item.original_title ?? "İsimsiz",
+    originalTitle: item.original_title && item.original_title !== item.title ? item.original_title : null,
+    year: yearOf(item.release_date),
+    creators: [],
+    imageUrl: poster(item.poster_path, "w185"),
+  }));
+}
 
 /**
  * "Stalker 1979" → search "Stalker" in that year. Numbers past the near future stay part of the

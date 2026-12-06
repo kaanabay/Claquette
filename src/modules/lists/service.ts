@@ -208,7 +208,7 @@ export async function restoreListItem(userId: string, item: RemovedListItem): Pr
 export type FinishUndo = {
   mediaItemId: string;
   created: string | null;
-  changed: { id: string; watchedOn: string } | null;
+  changed: { id: string; watchedOn: string | null } | null;
   deleted: DiarySnapshot[];
   removed: RemovedListItem | null;
   list: { id: string; removeWhenFinished: boolean | null } | null;

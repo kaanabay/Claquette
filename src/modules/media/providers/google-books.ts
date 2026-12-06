@@ -1,5 +1,5 @@
 import { collapseEditions } from "./matching";
-import { fetchJson, httpsUrl, PATIENT_RETRIES, plainText, TTL, yearOf, type MediaProvider, type MediaSearchResult } from "./types";
+import { apiAddress, fetchJson, httpsUrl, PATIENT_RETRIES, plainText, TTL, yearOf, type FoundTitle, type MediaProvider, type MediaSearchResult } from "./types";
 
 // Google Books: good coverage of Turkish editions. Works without a key, but the anonymous
 // quota is shared per IP (and Vercel IPs are shared), so GOOGLE_BOOKS_API_KEY is recommended.
@@ -65,9 +65,27 @@ function toResults(volumes: readonly Volume[], limit: number): MediaSearchResult
 
 async function findVolumes(query: string): Promise<Volume[]> {
   // More results than shown: folding editions makes room.
-  const url = withKey(`${API}?q=${encodeURIComponent(query)}&maxResults=20&printType=books`);
+  const url = withKey(`${apiAddress(API, "googlebooks")}?q=${encodeURIComponent(query)}&maxResults=20&printType=books`);
   const data = await fetchJson<{ items?: Volume[] }>(url, { next: { revalidate: TTL.search } }, PATIENT_RETRIES);
   return data.items ?? [];
+}
+
+/**
+ * Editions answering a query ("isbn:9780618260300", or `intitle:"…" inauthor:"…"`), each on its own
+ * (not folded): what an import matches a Goodreads book against. Turkish editions first.
+ */
+export async function googleBooksFind(query: string): Promise<FoundTitle[]> {
+  const volumes = await findVolumes(query);
+  return [...volumes]
+    .sort((a, b) => Number(b.volumeInfo.language === "tr") - Number(a.volumeInfo.language === "tr"))
+    .map((volume) => ({
+      externalId: volume.id,
+      title: fullTitle(volume),
+      originalTitle: null,
+      year: yearOf(volume.volumeInfo.publishedDate),
+      creators: volume.volumeInfo.authors ?? [],
+      imageUrl: cover(volume),
+    }));
 }
 
 export const googleBooksProvider: MediaProvider = {
@@ -89,7 +107,7 @@ export const googleBooksProvider: MediaProvider = {
 
   async getDetails(externalId) {
     if (!/^[\w-]+$/.test(externalId)) return null;
-    const volume = await fetchJson<Volume>(withKey(`${API}/${externalId}`), { next: { revalidate: TTL.details } }, PATIENT_RETRIES);
+    const volume = await fetchJson<Volume>(withKey(`${apiAddress(API, "googlebooks")}/${externalId}`), { next: { revalidate: TTL.details } }, PATIENT_RETRIES);
     const info = volume.volumeInfo;
     const isbn =
       info.industryIdentifiers?.find((id) => id.type === "ISBN_13") ??

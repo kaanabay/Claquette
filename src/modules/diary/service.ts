@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { db, type Executor } from "@/db";
 import { diaryEntries, lists, mediaItems } from "@/db/schema";
 import { AppError, type BatchResult } from "@/lib/action-state";
@@ -9,18 +9,24 @@ import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
 import { formatTitle } from "@/modules/media/titles";
 import { isRewatch, type DiarySnapshot } from "./domain";
 
-/** What a person writes for a day in the diary. `isPrivate` counts only for a row without a list. */
-export type DiaryFields = { day: string; rating: number | null; rewatch: boolean; note: string | null; isPrivate: boolean };
+/**
+ * What a person writes for a day in the diary (`day` null: finished, date unknown). `isPrivate` counts
+ * only for a row without a list.
+ */
+export type DiaryFields = { day: string | null; rating: number | null; rewatch: boolean; note: string | null; isPrivate: boolean };
 
 const notFound = () => new AppError("Kayıt bulunamadı.");
 
 /** The days the person has rows for the item before `day` (for the rewatch flag). */
-async function earlierDays(executor: Executor, userId: string, mediaItemId: string, day: string): Promise<string[]> {
+async function earlierDays(executor: Executor, userId: string, mediaItemId: string, day: string | null): Promise<string[]> {
+  if (day === null) return [];
   const rows = await executor
     .select({ day: diaryEntries.watchedOn })
     .from(diaryEntries)
-    .where(and(eq(diaryEntries.userId, userId), eq(diaryEntries.mediaItemId, mediaItemId), lt(diaryEntries.watchedOn, day)));
-  return rows.map((row) => row.day);
+    .where(
+      and(eq(diaryEntries.userId, userId), eq(diaryEntries.mediaItemId, mediaItemId), isNotNull(diaryEntries.watchedOn), lt(diaryEntries.watchedOn, day)),
+    );
+  return rows.flatMap((row) => (row.day ? [row.day] : []));
 }
 
 /**
@@ -135,11 +141,14 @@ export async function restoreDiaryEntries(userId: string, snapshots: readonly Di
     .onConflictDoNothing();
 }
 
-/** The person's rows for a catalog item, newest day first (the first is the one an "İzledim" mark shows). */
+/**
+ * The person's rows for a catalog item, newest day first and those without a day last (the first is the
+ * one an "İzledim" mark shows).
+ */
 export async function entriesFor(executor: Executor, userId: string, mediaItemId: string) {
   return executor
     .select()
     .from(diaryEntries)
     .where(and(eq(diaryEntries.userId, userId), eq(diaryEntries.mediaItemId, mediaItemId)))
-    .orderBy(desc(diaryEntries.watchedOn), desc(diaryEntries.createdAt));
+    .orderBy(sql`${diaryEntries.watchedOn} desc nulls last`, sql`${diaryEntries.createdAt} desc`);
 }

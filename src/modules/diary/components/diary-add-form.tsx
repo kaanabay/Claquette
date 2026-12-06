@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { MediaPicker, useBasket } from "@/modules/media/components/media-picker";
 import type { CatalogPick, MediaTypeOption } from "@/modules/media/types";
 import { addDiaryEntriesAction } from "../actions";
+import { DIARY_NOTE_MAX } from "../domain";
 import { RatingField } from "./rating-field";
 
 type Props = { mediaTypes: MediaTypeOption[]; picks: CatalogPick[] };
@@ -81,7 +82,7 @@ function DiaryAddFormInner({ mediaTypes, picks }: Props) {
       <div className={cn("flex flex-col gap-4", count > 1 && "hidden")}>
         <RatingField key={`rating-${round}`} name="rating" />
         <div className="flex flex-col gap-2">
-          <Textarea key={`note-${round}`} name="note" rows={2} maxLength={1000} disabled={count > 1} placeholder="Not (isteğe bağlı) — ne düşündün?" className="min-h-16" aria-label="Not" />
+          <Textarea key={`note-${round}`} name="note" rows={2} maxLength={DIARY_NOTE_MAX} disabled={count > 1} placeholder="Not (isteğe bağlı) — ne düşündün?" className="min-h-16" aria-label="Not" />
           <FieldError errors={state?.fieldErrors?.note} />
         </div>
       </div>

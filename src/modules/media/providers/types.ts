@@ -81,6 +81,28 @@ export interface MediaProvider {
   worksBy?(person: PersonRef, mediaType: string): Promise<MediaSearchResult[]>;
 }
 
+/**
+ * A title a source found for an import to match (src/modules/imports/match.ts): the source's id for it
+ * and what the person needs to tell it apart.
+ */
+export type FoundTitle = {
+  externalId: string;
+  title: string;
+  originalTitle: string | null;
+  year: number | null;
+  creators: string[];
+  imageUrl: string | null;
+};
+
+/**
+ * A source's address. A local test run may point the sources at a stand-in server
+ * (MEDIA_TEST_ORIGIN, e.g. "http://localhost:3125" → "http://localhost:3125/tmdb/…"); never on Vercel.
+ */
+export function apiAddress(real: string, name: string): string {
+  const origin = process.env.MEDIA_TEST_ORIGIN;
+  return origin && !process.env.VERCEL ? `${origin.replace(/\/$/, "")}/${name}` : real;
+}
+
 const SEARCH_TTL = 60 * 60 * 24; // provider responses are cached by Next.js' fetch cache
 const DETAILS_TTL = 60 * 60 * 24 * 7;
 export const TTL = { search: SEARCH_TTL, details: DETAILS_TTL } as const;

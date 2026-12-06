@@ -10,13 +10,14 @@ import { toast } from "@/components/ui/toaster";
 import { useFieldId } from "@/components/ui/use-field-id";
 import { toDayValue } from "@/lib/short-date";
 import { deleteDiaryEntryAction, restoreDiaryEntryAction, updateDiaryEntryAction } from "../actions";
+import { DIARY_NOTE_MAX } from "../domain";
 import { RatingField } from "./rating-field";
 
 /** A diary row as its menu changes it. `listTitle`: the list whose visibility it follows, if any. */
 export type EditableEntry = {
   id: string;
   title: string;
-  day: string;
+  day: string | null;
   rating: number | null;
   rewatch: boolean;
   note: string | null;
@@ -107,10 +108,11 @@ function EditForm({ entry, headingId, close }: { entry: EditableEntry; headingId
       </h2>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fid("day")}>Gün</Label>
-        <Input id={fid("day")} type="date" name="day" required defaultValue={entry.day} max={toDayValue(new Date())} className="w-auto" />
+        {/* A row without a day (finished elsewhere) may stay so; one with a day keeps having one. */}
+        <Input id={fid("day")} type="date" name="day" required={entry.day !== null} defaultValue={entry.day ?? ""} max={toDayValue(new Date())} className="w-auto" />
       </div>
       <RatingField defaultValue={entry.rating} onChange={setRating} />
-      <Textarea name="note" rows={3} maxLength={1000} defaultValue={entry.note ?? ""} placeholder="Not (isteğe bağlı)" aria-label="Not" />
+      <Textarea name="note" rows={3} maxLength={DIARY_NOTE_MAX} defaultValue={entry.note ?? ""} placeholder="Not (isteğe bağlı)" aria-label="Not" />
       <label className="flex items-start gap-2.5 text-sm">
         <Checkbox name="rewatch" defaultChecked={entry.rewatch} className="mt-0.5" />
         <span className="font-medium">Yeniden (daha önce de bitirmiştim)</span>

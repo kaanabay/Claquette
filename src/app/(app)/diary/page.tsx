@@ -35,14 +35,20 @@ async function Diary() {
           İzlediğin, okuduğun, dinlediğin her şey, günüyle. Bir listede olması gerekmez; yeniden izlediğin de ayrı bir kayıt olur. Listelerinde “İzledim”
           dediklerin ve ortak listelerde bitirdiklerin de burada.
         </p>
-        {thisYear > 0 ? (
-          <p className="mt-2 text-sm">
-            {`${year} yılında ${thisYear} kayıt · `}
-            <Link href={`/people/${user.id}/year/${year}`} className="font-medium text-primary underline-offset-4 hover:underline">
-              {`${year} özetin`}
-            </Link>
-          </p>
-        ) : null}
+        <p className="mt-2 text-sm">
+          {thisYear > 0 ? (
+            <>
+              {`${year} yılında ${thisYear} kayıt · `}
+              <Link href={`/people/${user.id}/year/${year}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                {`${year} özetin`}
+              </Link>
+              {" · "}
+            </>
+          ) : null}
+          <Link href="/import" className="font-medium text-primary underline-offset-4 hover:underline">
+            Letterboxd ya da Goodreads&apos;ten aktar
+          </Link>
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">

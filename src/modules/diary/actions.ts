@@ -7,14 +7,14 @@ import { daySchema, formValues } from "@/lib/forms";
 import { toDayValue } from "@/lib/short-date";
 import { requireUser } from "@/modules/auth/session";
 import { readMediaToAdd } from "@/modules/media/input";
-import { deletedNotice, diarySnapshotSchema, loggedNotice, type DiarySnapshot } from "./domain";
+import { deletedNotice, DIARY_NOTE_MAX, diarySnapshotSchema, loggedNotice, type DiarySnapshot } from "./domain";
 import { addDiaryEntries, deleteDiaryEntry, restoreDiaryEntries, updateDiaryEntry } from "./service";
 
 const ratingSchema = z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1, "Puan 1 ile 10 arasında.").max(10, "Puan 1 ile 10 arasında.")]);
 const noteSchema = z
   .string()
   .trim()
-  .max(1000, "Not en fazla 1000 karakter.")
+  .max(DIARY_NOTE_MAX, `Not en fazla ${DIARY_NOTE_MAX} karakter.`)
   .optional()
   .transform((value) => value || null);
 const checkbox = z
@@ -51,10 +51,11 @@ export async function addDiaryEntriesAction(_prev: ActionState, formData: FormDa
 
 const updateSchema = z.object({
   id: z.uuid(),
-  day: daySchema,
+  // Empty = no day (a row finished elsewhere, date unknown, keeps it so until one is given).
+  day: z.union([daySchema, z.literal("").transform(() => null)]),
   rating: z.number().int().min(1).max(10).nullable(),
   rewatch: z.boolean(),
-  note: z.string().trim().max(1000, "Not en fazla 1000 karakter."),
+  note: z.string().trim().max(DIARY_NOTE_MAX, `Not en fazla ${DIARY_NOTE_MAX} karakter.`),
   isPrivate: z.boolean(),
 });
 

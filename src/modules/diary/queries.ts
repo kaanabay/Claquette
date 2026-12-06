@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { challenges, diaryEntries, entries, entryProgress, groupMembers, lists, mediaItems, mediaTypes } from "@/db/schema";
 import type { FilterKey } from "@/lib/search-text";
@@ -9,7 +9,7 @@ import { listMyPicks, loadListsHolding } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
 import { listMediaTypes } from "@/modules/media/service";
-import { entryIsVisible } from "./domain";
+import { compareDays, entryIsVisible } from "./domain";
 import { watchesIn } from "./year";
 
 const diaryMedia = {
@@ -24,8 +24,8 @@ const diaryMedia = {
 /** One finish on its day: a diary row (the person's to change), or an item finished in a shared list. */
 export type DiaryRow = {
   key: string;
-  /** "2026-12-06" */
-  day: string;
+  /** "2026-12-06"; null for a row finished elsewhere whose date isn't known. */
+  day: string | null;
   createdAt: Date;
   media: { id: string; title: string; originalTitle: string | null; internationalTitle: string | null; seasonNumber: number | null; year: number | null; creators: string[]; imageUrl: string | null; mediaType: string };
   type: { icon: string; label: string };
@@ -38,8 +38,8 @@ export type DiaryRow = {
   filterKey: FilterKey;
 };
 
-/** Rows newest day first; on one day, the latest written first. */
-const byDay = (a: DiaryRow, b: DiaryRow) => b.day.localeCompare(a.day) || b.createdAt.getTime() - a.createdAt.getTime();
+/** Rows newest day first, those without a day last; on one day, the latest written first. */
+const byDay = (a: DiaryRow, b: DiaryRow) => compareDays(a.day, b.day) || b.createdAt.getTime() - a.createdAt.getTime();
 
 /**
  * A person's diary as the viewer may see it: every diary row (others: only `entryIsVisible` ones) and
@@ -71,8 +71,7 @@ export async function loadDiary(
       .innerJoin(mediaItems, eq(mediaItems.id, diaryEntries.mediaItemId))
       .innerJoin(mediaTypes, eq(mediaTypes.slug, mediaItems.mediaType))
       .leftJoin(lists, eq(lists.id, diaryEntries.listId))
-      .where(eq(diaryEntries.userId, personId))
-      .orderBy(desc(diaryEntries.watchedOn), desc(diaryEntries.createdAt)),
+      .where(eq(diaryEntries.userId, personId)),
     noGroups
       ? Promise.resolve([])
       : db

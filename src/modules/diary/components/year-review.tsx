@@ -7,7 +7,7 @@ import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatTitle } from "@/modules/media/titles";
 import type { DiaryRow } from "../queries";
-import { monthName, monthShort, type YearSummary } from "../year";
+import { monthName, monthShort, type Dated, type YearSummary } from "../year";
 
 /** One number of the year, with what it counts. */
 export function StatTile({ label, value, detail }: { label: string; value: string; detail?: string }) {
@@ -72,7 +72,7 @@ export function MonthChart({ months, busiest }: { months: readonly number[]; bus
 }
 
 /** An item of the year (best rated, first, last) with what it says about it. */
-export function YearItem({ row, holding, children }: { row: DiaryRow; holding: readonly string[]; children?: ReactNode }) {
+export function YearItem({ row, holding, children }: { row: Dated<DiaryRow>; holding: readonly string[]; children?: ReactNode }) {
   return (
     <div className="flex items-start gap-3 rounded-xl border bg-card p-3 shadow-xs">
       <MediaCover src={row.media.imageUrl} title={formatTitle(row.media)} icon={row.type.icon} className="w-12" />

@@ -28,24 +28,32 @@ export function finishedNotice(title: string, mediaType: string, removed: boolea
   return `“${title}” ${COLLECTION[mediaType] ?? "bitirdiklerine"} eklendi${removed ? " ve listeden çıkarıldı" : ""}.`;
 }
 
-/** A finished item as its row shows it: the person's own mark (theirs to change) or a shared list's. */
-export type ItemFinish = { finishedAt: Date; marked: boolean; entryId: string | null; challengeTitle: string | null };
+/**
+ * A finished item as its row shows it: the person's own mark (theirs to change) or a shared list's.
+ * `finishedAt` is null for a mark whose date isn't known (finished elsewhere, imported without a day).
+ */
+export type ItemFinish = { finishedAt: Date | null; marked: boolean; entryId: string | null; challengeTitle: string | null };
 
 type SharedFinish = { entryId: string; challengeTitle: string; finishedAt: Date };
 
 /** The person's mark wins (it is the one they can change); else the shared list where they finished it last. */
-export function itemFinish(mark: { finishedAt: Date } | undefined, shared: readonly SharedFinish[]): ItemFinish | null {
+export function itemFinish(mark: { finishedAt: Date | null } | undefined, shared: readonly SharedFinish[]): ItemFinish | null {
   const latest = shared.reduce<SharedFinish | null>((best, row) => (best && best.finishedAt >= row.finishedAt ? best : row), null);
   if (mark) return { finishedAt: mark.finishedAt, marked: true, entryId: latest?.entryId ?? null, challengeTitle: latest?.challengeTitle ?? null };
   return latest ? { finishedAt: latest.finishedAt, marked: false, entryId: latest.entryId, challengeTitle: latest.challengeTitle } : null;
 }
 
-/** One row per catalog item, its latest finish, newest first: watching something again moves it up. */
-export function latestFinishes<T extends { mediaItemId: string; finishedAt: Date }>(rows: readonly T[]): T[] {
+const timeOf = (date: Date | null) => date?.getTime() ?? Number.NEGATIVE_INFINITY;
+
+/**
+ * One row per catalog item, its latest finish, newest first: watching something again moves it up.
+ * A finish without a date is older than any dated one.
+ */
+export function latestFinishes<T extends { mediaItemId: string; finishedAt: Date | null }>(rows: readonly T[]): T[] {
   const latest = new Map<string, T>();
   for (const row of rows) {
     const known = latest.get(row.mediaItemId);
-    if (!known || row.finishedAt > known.finishedAt) latest.set(row.mediaItemId, row);
+    if (!known || timeOf(row.finishedAt) > timeOf(known.finishedAt)) latest.set(row.mediaItemId, row);
   }
-  return [...latest.values()].sort((a, b) => b.finishedAt.getTime() - a.finishedAt.getTime());
+  return [...latest.values()].sort((a, b) => timeOf(b.finishedAt) - timeOf(a.finishedAt));
 }

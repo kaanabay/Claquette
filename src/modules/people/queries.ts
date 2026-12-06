@@ -268,7 +268,7 @@ export async function getProfilePage(viewerId: string, personId: string) {
     finished: finished.map(toProfileFinish),
     stats: {
       year,
-      finished: countByType(finished.filter((row) => row.finishedAt >= yearStart)),
+      finished: countByType(finished.filter((row) => row.finishedAt !== null && row.finishedAt >= yearStart)),
       averageRating: rating?.average ? Number(rating.average) : null,
       ratingCount: rating?.total ?? 0,
     },

@@ -123,6 +123,15 @@ Rules that keep this codebase working:
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
   (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)
   sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).
+- A diary row may have no day (`watched_on` null, shown under "Tarihsiz"): code reading days handles null (`compareDays`,
+  `Dated`), the year summary skips such rows and "latest finish" orders them last.
+- Importing (`src/modules/imports`, `/import`) opens a Letterboxd or Goodreads export in the browser (only the rows to
+  write reach the server) and writes only the person's diary and personal lists, never shared lists. Each title's match is
+  kept per person (`import_matches`; only "missing" is retried after a day), so a re-upload asks no source again, and a
+  person's own pick is never overwritten. The source wins on every field it has (`planTitle`: same import key, then the
+  same day, then the nearest own row within 7 days). Rows and lists carry `import_key` (unique per person): a re-upload
+  never duplicates and a closed page resumes. "Geri al" on an import restores what it changed (`imports.changes`) and
+  deletes what it added.
 - "Nerede izlenir" (`src/modules/watch`) shows JustWatch's offers from TMDB's `/watch/providers` (one request per item for
   every country, filtered on the server) and always credits JustWatch. The country is `users.country`, else Vercel's
   `x-vercel-ip-country` for that request (never stored), else TR (`resolveCountry`); every view offers "Ülkeyi

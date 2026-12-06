@@ -23,7 +23,7 @@ export function FinishedShelf({ rows }: { rows: ProfileFinish[] }) {
                 <MediaTitle media={row.media} />
               </p>
             )}
-            <p className="truncate text-xs text-muted-foreground">{[formatShortDate(row.finishedAt), row.where].filter(Boolean).join(" · ")}</p>
+            <p className="truncate text-xs text-muted-foreground">{[row.finishedAt ? formatShortDate(row.finishedAt) : null, row.where].filter(Boolean).join(" · ")}</p>
           </div>
         </li>
       ))}

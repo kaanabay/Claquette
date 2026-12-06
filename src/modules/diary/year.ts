@@ -2,8 +2,8 @@
 
 /** What a summary reads from a diary row (`DiaryRow` has all of it). */
 export type YearRow = {
-  /** "2026-12-06" */
-  day: string;
+  /** "2026-12-06"; null (a row without a day) counts in no year. */
+  day: string | null;
   createdAt: Date;
   media: { id: string; creators: readonly string[]; mediaType: string };
   type: { icon: string; label: string };
@@ -37,19 +37,24 @@ export type YearSummary<T extends YearRow> = {
 
 const TOP = 5;
 
+/** A row that has a day. */
+export type Dated<T extends { day: string | null }> = T & { day: string };
+
+const isDated = <T extends { day: string | null }>(row: T): row is Dated<T> => row.day !== null;
+
 /** Years that have rows, newest first. */
-export function yearsOf(rows: readonly { day: string }[]): string[] {
-  return [...new Set(rows.map((row) => row.day.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
+export function yearsOf(rows: readonly { day: string | null }[]): string[] {
+  return [...new Set(rows.filter(isDated).map((row) => row.day.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
 }
 
 /**
  * The year's watches, oldest first. One item on one day counts once (an "İzledim" on a personal list
  * and a finish in a shared list on the same day are one watch): the rated row wins, then the diary's.
  */
-export function watchesIn<T extends YearRow>(rows: readonly T[], year: string): T[] {
-  const byKey = new Map<string, T>();
+export function watchesIn<T extends YearRow>(rows: readonly T[], year: string): Dated<T>[] {
+  const byKey = new Map<string, Dated<T>>();
   for (const row of rows) {
-    if (!row.day.startsWith(`${year}-`)) continue;
+    if (!isDated(row) || !row.day.startsWith(`${year}-`)) continue;
     const key = `${row.media.id}|${row.day}`;
     const known = byKey.get(key);
     if (!known || rank(row) > rank(known)) byKey.set(key, known ? { ...row, rewatch: row.rewatch || known.rewatch } : row);
@@ -60,13 +65,13 @@ export function watchesIn<T extends YearRow>(rows: readonly T[], year: string): 
 const rank = (row: YearRow) => (row.rating !== null ? 2 : 0) + (row.source.kind === "diary" ? 1 : 0);
 
 /** The year in numbers; null when nothing of it shows. */
-export function yearSummary<T extends YearRow>(rows: readonly T[], year: string): YearSummary<T> | null {
+export function yearSummary<T extends YearRow>(rows: readonly T[], year: string): YearSummary<Dated<T>> | null {
   const watches = watchesIn(rows, year);
   if (watches.length === 0) return null;
 
   const types = new Map<string, { slug: string; label: string; icon: string; count: number }>();
   const months = Array.from({ length: 12 }, () => 0);
-  const best = new Map<string, T>();
+  const best = new Map<string, Dated<T>>();
   const creators = new Map<string, Set<string>>();
   let ratingSum = 0;
   let ratingCount = 0;

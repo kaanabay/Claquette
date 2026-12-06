@@ -10,7 +10,7 @@ import { fromDayValue } from "@/lib/short-date";
 import { readMediaToAdd } from "@/modules/media/input";
 import { isSortKey, type SortKey } from "@/modules/media/sort";
 import { diarySnapshotSchema } from "@/modules/diary/domain";
-import { LIST_VISIBILITIES } from "./domain";
+import { LIST_VISIBILITIES, MAX_LIST_ITEMS } from "./domain";
 import { finishedNotice } from "./finishes";
 import {
   addListItem,
@@ -293,7 +293,7 @@ export async function unfinishAction(mediaItemId: string): Promise<{ error: stri
 const finishUndoSchema = z.object({
   mediaItemId: z.uuid(),
   created: z.uuid().nullable(),
-  changed: z.object({ id: z.uuid(), watchedOn: z.iso.date() }).nullable(),
+  changed: z.object({ id: z.uuid(), watchedOn: z.iso.date().nullable() }).nullable(),
   deleted: z.array(diarySnapshotSchema).max(500),
   removed: removedItemSchema.nullable(),
   list: z.object({ id: z.uuid(), removeWhenFinished: z.boolean().nullable() }).nullable(),
@@ -338,7 +338,7 @@ export async function setListSortAction(listId: string, sort: SortKey): Promise<
   return undefined;
 }
 
-const reorderSchema = z.object({ listId: z.uuid(), itemIds: z.array(z.uuid()).max(1000) });
+const reorderSchema = z.object({ listId: z.uuid(), itemIds: z.array(z.uuid()).max(MAX_LIST_ITEMS) });
 
 /** Called directly (not from a form) when an item is dragged to a new place. */
 export async function reorderListItemsAction(listId: string, itemIds: string[]): Promise<ActionState> {

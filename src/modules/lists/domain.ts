@@ -3,7 +3,9 @@
 export const LIST_VISIBILITIES = ["private", "public"] as const;
 export type ListVisibility = (typeof LIST_VISIBILITIES)[number];
 
-export const MAX_LIST_ITEMS = 500;
+// A list holds a whole Letterboxd watchlist or Goodreads shelf. The cap keeps a reorder request (every
+// item's id) well under the Server Action body limit.
+export const MAX_LIST_ITEMS = 5000;
 
 /** Public lists are open to anyone with the link (even signed out); private ones to their owner only. */
 export function canViewList(list: { ownerId: string; visibility: ListVisibility }, viewerId: string | null): boolean {

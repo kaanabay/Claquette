@@ -127,7 +127,8 @@ export type FinishedExport = Titled & {
   year: number | null;
   creators: string[];
   type: string;
-  finishedAt: Date;
+  /** Null when finished elsewhere and the date isn't known. */
+  finishedAt: Date | null;
   /** The list where: a shared list, or a personal one (null once deleted). */
   where: string | null;
 };
@@ -135,7 +136,7 @@ export type FinishedExport = Titled & {
 export function finishedTable(rows: readonly FinishedExport[]): { columns: string[]; rows: Cell[][] } {
   return {
     columns: [...NAME_COLUMNS, "Yıl", "Yaratıcılar", "Tür", "Bitirdiğin gün", "Nerede"],
-    rows: rows.map((row) => [...nameCells(row), row.year, row.creators.join(", ") || null, row.type, formatDay(row.finishedAt), row.where]),
+    rows: rows.map((row) => [...nameCells(row), row.year, row.creators.join(", ") || null, row.type, row.finishedAt ? formatDay(row.finishedAt) : null, row.where]),
   };
 }
 
@@ -145,8 +146,8 @@ export type DiaryExport = Titled & {
   year: number | null;
   creators: string[];
   type: string;
-  /** "2026-12-06" */
-  day: string;
+  /** "2026-12-06"; null when finished elsewhere and the date isn't known. */
+  day: string | null;
   rating: number | null;
   rewatch: boolean;
   note: string | null;

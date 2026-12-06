@@ -7,7 +7,7 @@ import { AddToListMenu } from "@/modules/lists/components/add-to-list";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatTitle } from "@/modules/media/titles";
-import { groupByMonth } from "../domain";
+import { groupByMonth, UNDATED_LABEL } from "../domain";
 import type { DiaryRow } from "../queries";
 import { DiaryRowMenu } from "./diary-row-menu";
 
@@ -79,7 +79,7 @@ function DiaryRowItem({ row, editable, holding }: { row: DiaryRow; editable: boo
           {row.type.icon} {meta}
         </p>
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{formatShortDate(fromDayValue(row.day))}</span>
+          <span className="font-medium text-foreground">{row.day ? formatShortDate(fromDayValue(row.day)) : UNDATED_LABEL}</span>
           {row.rating ? (
             <span className="flex items-center gap-1" title={`${row.rating}/10 puan`}>
               <Star className="size-3 fill-primary text-primary" aria-hidden /> {row.rating}/10
@@ -105,7 +105,7 @@ function DiaryRowItem({ row, editable, holding }: { row: DiaryRow; editable: boo
             </span>
           ) : null}
         </p>
-        {row.note ? <p className="whitespace-pre-wrap text-sm italic text-muted-foreground">“{row.note}”</p> : null}
+        {row.note ? <DiaryNote note={row.note} /> : null}
       </div>
       <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1">
         <AddToListMenu item={{ mediaItemId: row.media.id, mediaType: row.media.mediaType, title: formatTitle(row.media) }} holding={holding} />
@@ -125,5 +125,25 @@ function DiaryRowItem({ row, editable, holding }: { row: DiaryRow; editable: boo
         ) : null}
       </div>
     </li>
+  );
+}
+
+/** How much of a long note (an imported review) shows before "Devamı". */
+const NOTE_PREVIEW = 280;
+
+/** A row's note; a long one shows its start and opens in place. */
+function DiaryNote({ note }: { note: string }) {
+  const className = "whitespace-pre-wrap text-sm italic text-muted-foreground";
+  if (note.length <= NOTE_PREVIEW + 40) return <p className={className}>“{note}”</p>;
+  return (
+    <details className={`group ${className}`}>
+      <summary className="cursor-pointer list-none">
+        <span className="group-open:hidden">
+          “{note.slice(0, NOTE_PREVIEW).trimEnd()}…” <span className="not-italic font-medium text-primary">Devamı</span>
+        </span>
+        <span className="hidden not-italic font-medium text-primary group-open:inline">Kısalt</span>
+      </summary>
+      <p className="mt-1">“{note}”</p>
+    </details>
   );
 }

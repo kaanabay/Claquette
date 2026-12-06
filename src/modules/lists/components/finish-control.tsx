@@ -57,7 +57,7 @@ export function FinishControl({ item, remembered }: { item: Item; remembered: bo
         title={finish ? "Günü değiştir ya da işareti kaldır" : undefined}
         className={pill}
       >
-        {finish ? <Check /> : <Circle />} {finish ? `${label} · ${formatShortDate(finish.finishedAt)}` : label}
+        {finish ? <Check /> : <Circle />} {finish?.finishedAt ? `${label} · ${formatShortDate(finish.finishedAt)}` : label}
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} labelledBy={headingId}>
         <FinishForm item={item} label={label} remembered={remembered} headingId={headingId} close={() => setOpen(false)} />

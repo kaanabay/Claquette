@@ -152,6 +152,15 @@ export default function AboutPage() {
             çıkış yapınca adres silinir.
           </li>
           <li>
+            <span className="text-foreground">İçe aktarma:</span> Letterboxd ya da Goodreads&apos;ten indirdiğin dosya tarayıcında
+            açılır; dosyanın kendisi sunucuya yüklenmez. Sunucuya yalnız günlüğüne ve listelerine yazılacaklar gider: başlıklar,
+            yıllar, yazarlar, ISBN&apos;ler, günler, puanlar, “Yeniden” işaretleri, incelemeler, listelerin adları ve notları. Başlıkları bulmak için
+            film adı ve yılı TMDB&apos;ye, kitap adı, yazarı ve ISBN&apos;i Google Books&apos;a ve Open Library&apos;ye bu uygulamanın sunucusu
+            üzerinden gider. Hangi başlığın ne çıktığı hesabında saklanır; aynı dosyayı yeniden yüklersen bu servislere yeniden
+            sorulmaz. Dosyadaki profil bilgileri (ör. e-posta) ve Goodreads&apos;teki özel notların okunmaz. Her aktarımı İçe aktar
+            sayfasından geri alabilirsin. Letterboxd ve Goodreads sahiplerinin ticari markalarıdır.
+          </li>
+          <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle
             paylaşılmaz. Reklam ya da kullanım takibi aracı yoktur; tek çerez oturum çerezidir.
           </li>

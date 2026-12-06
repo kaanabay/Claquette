@@ -1,6 +1,6 @@
 import { isLatinText } from "../titles";
 import { matchesPerson, titleFold } from "./matching";
-import { fetchJson, TTL, yearOf, type MediaProvider, type MediaSearchResult, type PersonResult } from "./types";
+import { apiAddress, fetchJson, TTL, yearOf, type FoundTitle, type MediaProvider, type MediaSearchResult, type PersonResult } from "./types";
 
 // Open Library: open data, no key. Used next to Google Books (and as its fallback). A work is the
 // book across languages ("Мастер и Маргарита"); asking for Turkish brings its Turkish edition
@@ -8,6 +8,8 @@ import { fetchJson, TTL, yearOf, type MediaProvider, type MediaSearchResult, typ
 const BASE = "https://openlibrary.org";
 const COVERS = "https://covers.openlibrary.org/b/id";
 const headers = { "User-Agent": "Claquette/0.1 (media club app)" };
+/** Where requests go (a stand-in server in a local test run); links people open keep BASE. */
+const api = () => apiAddress(BASE, "openlibrary");
 const FIELDS = "key,title,author_name,first_publish_year,cover_i,editions,editions.key,editions.title,editions.language";
 
 type EditionDoc = { key?: string; title?: string; language?: string[] };
@@ -30,6 +32,8 @@ type Work = {
 };
 
 type Edition = { title?: string; subtitle?: string; covers?: number[] };
+
+type IsbnEdition = Edition & { key?: string; works?: { key?: string }[]; languages?: { key?: string }[]; publish_date?: string };
 
 type AuthorDoc = { key: string; name: string; alternate_names?: string[]; work_count?: number };
 
@@ -70,7 +74,7 @@ export function openLibraryResult(doc: SearchDoc): MediaSearchResult {
 }
 
 async function searchWorks(params: string, limit: number): Promise<MediaSearchResult[]> {
-  const url = `${BASE}/search.json?${params}&lang=tr&limit=${limit}&fields=${FIELDS}`;
+  const url = `${api()}/search.json?${params}&lang=tr&limit=${limit}&fields=${FIELDS}`;
   const data = await fetchJson<{ docs?: SearchDoc[] }>(url, { headers, next: { revalidate: TTL.search } });
   return (data.docs ?? []).map(openLibraryResult);
 }
@@ -78,6 +82,46 @@ async function searchWorks(params: string, limit: number): Promise<MediaSearchRe
 /** An author's name in Latin script ("Mikhail Bulgakov" for "Михаил Булгаков"). */
 const latinName = (author: AuthorDoc) =>
   isLatinText(author.name) ? author.name : (author.alternate_names?.find(isLatinText) ?? author.name);
+
+const asFound = (result: MediaSearchResult): FoundTitle => ({
+  externalId: result.externalId,
+  title: result.title,
+  originalTitle: result.originalTitle,
+  year: result.year,
+  creators: result.creators,
+  imageUrl: result.imageUrl,
+});
+
+/**
+ * The book an ISBN names (its edition, and the work it belongs to), or null when Open Library doesn't
+ * know it: what an import matches a Goodreads book against. A Turkish edition names the work.
+ */
+export async function openLibraryByIsbn(isbn: string, creators: readonly string[]): Promise<FoundTitle | null> {
+  if (!/^[0-9X]{10,13}$/.test(isbn)) return null;
+  const response = await fetch(`${api()}/isbn/${isbn}.json`, { headers, next: { revalidate: TTL.details }, signal: AbortSignal.timeout(8000) });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`openlibrary.org responded ${response.status}`);
+  const edition = (await response.json()) as IsbnEdition;
+  const work = edition.works?.[0]?.key?.replace("/works/", "");
+  const editionId = edition.key?.replace("/books/", "");
+  if (!work || !/^OL\d+W$/.test(work)) return null;
+  const turkish = Boolean(editionId && /^OL\d+M$/.test(editionId) && edition.languages?.some((language) => language.key === "/languages/tur"));
+  const coverId = edition.covers?.find((id) => id > 0);
+  return {
+    externalId: turkish ? `${work}:${editionId}` : work,
+    title: [edition.title ?? "İsimsiz", edition.subtitle].filter(Boolean).join(": "),
+    originalTitle: null,
+    year: yearOf(edition.publish_date),
+    creators: [...creators],
+    imageUrl: coverId ? `${COVERS}/${coverId}-M.jpg?default=false` : null,
+  };
+}
+
+/** Works answering a title and an author, best first: an import's last try for a book. */
+export async function openLibraryFind(title: string, author: string | null): Promise<FoundTitle[]> {
+  const params = `title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ""}`;
+  return (await searchWorks(params, 5)).map(asFound);
+}
 
 export const openLibraryProvider: MediaProvider = {
   id: "open_library",
@@ -91,7 +135,7 @@ export const openLibraryProvider: MediaProvider = {
   },
 
   async searchPeople(query) {
-    const url = `${BASE}/search/authors.json?q=${encodeURIComponent(query)}&limit=6&fields=key,name,alternate_names,work_count`;
+    const url = `${api()}/search/authors.json?q=${encodeURIComponent(query)}&limit=6&fields=key,name,alternate_names,work_count`;
     const data = await fetchJson<{ docs?: AuthorDoc[] }>(url, { headers, next: { revalidate: TTL.search } });
     return (data.docs ?? [])
       .filter((author) => matchesPerson(query, [author.name, ...(author.alternate_names ?? [])]))
@@ -122,9 +166,9 @@ export const openLibraryProvider: MediaProvider = {
     const parsed = parseOpenLibraryId(externalId);
     if (!parsed) return null;
     const [work, edition] = await Promise.all([
-      fetchJson<Work>(`${BASE}/works/${parsed.work}.json`, { headers, next: { revalidate: TTL.details } }),
+      fetchJson<Work>(`${api()}/works/${parsed.work}.json`, { headers, next: { revalidate: TTL.details } }),
       parsed.edition
-        ? fetchJson<Edition>(`${BASE}/books/${parsed.edition}.json`, { headers, next: { revalidate: TTL.details } }).catch(() => null)
+        ? fetchJson<Edition>(`${api()}/books/${parsed.edition}.json`, { headers, next: { revalidate: TTL.details } }).catch(() => null)
         : Promise.resolve(null),
     ]);
 
@@ -134,7 +178,7 @@ export const openLibraryProvider: MediaProvider = {
       .slice(0, 3);
     const authors = await Promise.all(
       authorKeys.map((key) =>
-        fetchJson<AuthorDoc>(`${BASE}${key}.json`, { headers, next: { revalidate: TTL.details } })
+        fetchJson<AuthorDoc>(`${api()}${key}.json`, { headers, next: { revalidate: TTL.details } })
           .then((author) => (author.name ? latinName(author) : null))
           .catch(() => null),
       ),

@@ -100,6 +100,18 @@ async function Account() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Başka sitelerden aktar</CardTitle>
+          <CardDescription>Letterboxd ve Goodreads geçmişin günlüğüne, istersen listelerin de kişisel listelerine.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/import" className={buttonVariants({ variant: "outline", className: "self-start" })}>
+            İçe aktar
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Verilerimi indir</CardTitle>
           <CardDescription>Her şeyin tek bir ZIP dosyasında, istediğin zaman.</CardDescription>
         </CardHeader>

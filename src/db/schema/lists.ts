@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { createdAt, updatedAt } from "./columns";
+import { imports } from "./imports";
 import { mediaItems } from "./media";
 
 // Personal lists ("Listelerim"): a watchlist, a year-end top 10… No rounds, rules or statuses;
@@ -29,10 +31,17 @@ export const lists = pgTable(
     // What the owner does with an item they mark finished ("İzledim") here, when they asked the list to
     // remember: true = take it off the list, false = keep it. Null = not remembered (the dialog keeps it).
     removeWhenFinished: boolean("remove_when_finished"),
+    // A list an import made (a Letterboxd watchlist, a Goodreads shelf): the import that made it ("Geri al"
+    // deletes it) and the source's name for it ("letterboxd:watchlist"), so the same file adds to it.
+    importId: uuid("import_id").references(() => imports.id, { onDelete: "set null" }),
+    importKey: text("import_key"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("lists_owner_idx").on(t.ownerId)],
+  (t) => [
+    index("lists_owner_idx").on(t.ownerId),
+    uniqueIndex("lists_import_key_idx").on(t.ownerId, t.importKey).where(sql`${t.importKey} is not null`),
+  ],
 );
 
 export const listItems = pgTable(

@@ -215,7 +215,7 @@ async function loadItemFinishes(userId: string, mediaItemIds: string[]): Promise
   if (mediaItemIds.length === 0) return new Map();
   const [diary, shared] = await Promise.all([
     db
-      .select({ mediaItemId: diaryEntries.mediaItemId, day: sql<string>`max(${diaryEntries.watchedOn})` })
+      .select({ mediaItemId: diaryEntries.mediaItemId, day: sql<string | null>`max(${diaryEntries.watchedOn})` })
       .from(diaryEntries)
       .where(and(eq(diaryEntries.userId, userId), inArray(diaryEntries.mediaItemId, mediaItemIds)))
       .groupBy(diaryEntries.mediaItemId),
@@ -233,7 +233,7 @@ async function loadItemFinishes(userId: string, mediaItemIds: string[]): Promise
       .innerJoin(groupMembers, and(eq(groupMembers.groupId, challenges.groupId), eq(groupMembers.userId, userId)))
       .where(and(finishedInSharedLists(userId), inArray(entries.mediaItemId, mediaItemIds))),
   ]);
-  const marks = new Map(diary.map((row) => [row.mediaItemId, { finishedAt: fromDayValue(row.day) }]));
+  const marks = new Map(diary.map((row) => [row.mediaItemId, { finishedAt: row.day ? fromDayValue(row.day) : null }]));
   const result = new Map<string, ItemFinish>();
   for (const id of new Set(mediaItemIds)) {
     const finish = itemFinish(
@@ -327,7 +327,8 @@ export async function pickCandidates(userId: string, mediaType: string | null): 
 /** A finished item on a shelf (a profile, the account archive), and where it was finished. */
 export type FinishedRow = {
   mediaItemId: string;
-  finishedAt: Date;
+  /** Null for a mark whose date isn't known (finished elsewhere). */
+  finishedAt: Date | null;
   media: {
     id: string;
     title: string;
@@ -401,7 +402,7 @@ export async function loadFinishedShelf(
       .filter((row) => entryIsVisible(scope.privateMarks, { listId: row.listId, listVisibility: row.visibility, isPrivate: row.isPrivate }))
       .map((row) => ({
         mediaItemId: row.media.id,
-        finishedAt: fromDayValue(row.day),
+        finishedAt: row.day ? fromDayValue(row.day) : null,
         media: row.media,
         type: row.type,
         source: { kind: "list" as const, listId: row.listId, title: row.listTitle ?? "Günlük" },

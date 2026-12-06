@@ -15,26 +15,46 @@ export function entryIsVisible(
   return entry.listId !== null ? entry.listVisibility === "public" : !entry.isPrivate;
 }
 
-/** A logged day counts as a rewatch when asked to, or when the person has a row for the item before it. */
-export function isRewatch(asked: boolean, earlierDays: readonly string[], day: string): boolean {
-  return asked || earlierDays.some((earlier) => earlier < day);
+/**
+ * A logged day counts as a rewatch when asked to, or when the person has a row for the item before it.
+ * A row without a day (finished elsewhere, date unknown) is before nothing and after nothing.
+ */
+export function isRewatch(asked: boolean, earlierDays: readonly (string | null)[], day: string | null): boolean {
+  return asked || (day !== null && earlierDays.some((earlier) => earlier !== null && earlier < day));
 }
+
+/** How long a diary note may be (an imported review included). */
+export const DIARY_NOTE_MAX = 10000;
+
+/** Where rows without a day go in the diary: last, under this name. */
+export const UNDATED_LABEL = "Tarihsiz";
 
 const MONTH = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** "2026-12" → "Aralık 2026". */
 export const monthLabel = (month: string): string => MONTH.format(new Date(`${month}-01T00:00:00Z`));
 
-/** Rows (newest first) in month groups, newest month first, each keeping the rows' order. */
-export function groupByMonth<T extends { day: string }>(rows: readonly T[]): { month: string; label: string; rows: T[] }[] {
+/**
+ * Rows (newest first, those without a day last) in month groups, newest month first, each keeping the
+ * rows' order; rows without a day make the last group ("Tarihsiz").
+ */
+export function groupByMonth<T extends { day: string | null }>(rows: readonly T[]): { month: string; label: string; rows: T[] }[] {
   const groups: { month: string; label: string; rows: T[] }[] = [];
   for (const row of rows) {
-    const month = row.day.slice(0, 7);
+    const month = row.day?.slice(0, 7) ?? "undated";
     const last = groups.at(-1);
     if (last?.month === month) last.rows.push(row);
-    else groups.push({ month, label: monthLabel(month), rows: [row] });
+    else groups.push({ month, label: row.day ? monthLabel(month) : UNDATED_LABEL, rows: [row] });
   }
   return groups;
+}
+
+/** Newest day first, rows without a day last. */
+export function compareDays(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return b.localeCompare(a);
 }
 
 /** "“Stalker” günlüğüne eklendi." / "3 öge günlüğüne eklendi." */
@@ -48,10 +68,10 @@ export const deletedNotice = (title: string): string => `“${title}” günlü�
 export const diarySnapshotSchema = z.object({
   id: z.uuid(),
   mediaItemId: z.uuid(),
-  watchedOn: z.iso.date(),
+  watchedOn: z.iso.date().nullable(),
   rating: z.number().int().min(1).max(10).nullable(),
   rewatch: z.boolean(),
-  note: z.string().max(1000).nullable(),
+  note: z.string().max(DIARY_NOTE_MAX).nullable(),
   listId: z.uuid().nullable(),
   isPrivate: z.boolean(),
   createdAt: z.coerce.date(),

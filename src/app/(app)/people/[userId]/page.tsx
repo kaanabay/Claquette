@@ -53,7 +53,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
   ]
     .filter(Boolean)
     .join(" · ");
-  const hasYear = diary.some((row) => row.day.startsWith(`${stats.year}-`));
+  const hasYear = diary.some((row) => row.day?.startsWith(`${stats.year}-`));
 
   return (
     <div className="flex flex-col gap-8">

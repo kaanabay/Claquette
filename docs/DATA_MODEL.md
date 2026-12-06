@@ -1,6 +1,6 @@
 # Veri modeli
 
-Şemanın tek gerçek kaynağı `src/db/schema/*.ts`. SQL migration'ları `drizzle/` altında ondan üretiliyor (`npm run db:generate`). 26 tablo var; 5'i Better Auth'a ait.
+Şemanın tek gerçek kaynağı `src/db/schema/*.ts`. SQL migration'ları `drizzle/` altında ondan üretiliyor (`npm run db:generate`). 31 tablo var; 5'i Better Auth'a ait.
 
 Adlandırma: arayüzdeki **ortak liste** kodda ve veritabanında `challenges`; **kişisel liste** `lists`.
 
@@ -38,6 +38,10 @@ erDiagram
   users ||--o{ diary_entries : "günlüğü"
   media_items ||--o{ diary_entries : "içerik"
   lists |o--o{ diary_entries : "işaretlendiği liste"
+  users ||--o{ imports : "aktarımları"
+  imports |o--o{ diary_entries : "yazdığı satırlar"
+  imports |o--o{ lists : "açtığı listeler"
+  users ||--o{ import_matches : "başlıkların ne çıktığı"
   groups ||--o{ board_notes : "grup panosu"
   challenges |o--o{ board_notes : "liste panosu"
 
@@ -168,17 +172,21 @@ erDiagram
     enum sort "manual, newest, oldest, title, year"
     timestamptz archived_at "boş = arşivde değil"
     bool remove_when_finished "İzledim'de hatırlanan seçim; boş = yok"
+    uuid import_id FK "açan aktarım; boş = kişi açtı"
+    text import_key "kaynaktaki listenin anahtarı; sahibiyle tekil"
   }
   diary_entries {
     uuid id PK
     text user_id FK
     uuid media_item_id FK
-    date watched_on "izlediği gün"
+    date watched_on "izlediği gün; boş = tarihsiz"
     smallint rating "1-10; boş = yok"
     bool rewatch "yeniden izleme"
     text note
     uuid list_id FK "işaretlendiği liste; silinirse boş"
     bool is_private "listesiz satır için Yalnız ben göreyim"
+    uuid import_id FK "yazan ya da son değiştiren aktarım"
+    text import_key "kaynaktaki izlemenin anahtarı; kişiyle tekil"
   }
   list_items {
     uuid id PK
@@ -221,6 +229,25 @@ erDiagram
     text_array reminded_keys "son hatırlatmanın söyledikleri"
     timestamptz reminded_at
   }
+  imports {
+    uuid id PK
+    text user_id FK
+    enum source "letterboxd, goodreads"
+    enum status "running, done, undone"
+    int added
+    int updated
+    int list_items
+    jsonb changes "değiştirdiği satırların önceki hâli"
+  }
+  import_matches {
+    text user_id PK
+    enum source PK
+    text source_key PK "dosyadaki başlığın anahtarı"
+    enum status "matched, uncertain, missing, skipped"
+    jsonb choice "bulunan aday"
+    jsonb candidates "emin olunmayanın adayları"
+    bool by_person "kişi seçti; otomatik arama ezmez"
+  }
 ```
 
 ## Tablolar
@@ -258,8 +285,13 @@ erDiagram
 ### Kişisel listeler
 - **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `public` linki olan herkes), `is_ranked` (numaralı gösterim) ve `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer). `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). Kullanıcı silinirse listeleri de silinir.
 - **list_items:** listedeki ögeler. Aynı katalog ögesi bir listede bir kez bulunur; `position` elle belirlenen sıra (sürükle-bırak bütün sırayı tek sorguyla yeniden yazar), `note` ögeye düşülen kısa not, `added_at` ögenin günü (sahibi değiştirebilir; "İzlediklerim" gibi listelerde izleme günü). Katalog ortak olduğu için kişisel listedeki bir öge ortak listeye aynı satırla önerilebilir.
-- **diary_entries:** kişinin günlüğü: her satır bir izleme (aynı öge iki kez izlenirse iki satır). `watched_on` izlediği gün, `rating` 1–10 puan, `rewatch` yeniden izleme, `note` serbest not. Kişisel listede "İzledim" bir satır yazar ve `list_id`'ye o listeyi koyar; günlük sayfasından eklenen satırın listesi yoktur. İşaret listeye değil kişiye ait: öge listeden çıksa da kalır, liste silinirse `list_id` boşalır. Başkaları bir satırı, listesi varsa liste şu an herkese açıkken, listesi yoksa `is_private` boşken görür. Ortak listelerdeki ilerleme `entry_progress`'te kalır; günlük ve profil ikisini birlikte gösterir.
+- **diary_entries:** kişinin günlüğü: her satır bir izleme (aynı öge iki kez izlenirse iki satır). `watched_on` izlediği gün (boşsa tarihsiz: bitirildiği bilinir, günü bilinmez; yalnız içe aktarma yazar), `rating` 1–10 puan, `rewatch` yeniden izleme, `note` serbest not. Kişisel listede "İzledim" bir satır yazar ve `list_id`'ye o listeyi koyar; günlük sayfasından eklenen satırın listesi yoktur. İşaret listeye değil kişiye ait: öge listeden çıksa da kalır, liste silinirse `list_id` boşalır. Başkaları bir satırı, listesi varsa liste şu an herkese açıkken, listesi yoksa `is_private` boşken görür. Ortak listelerdeki ilerleme `entry_progress`'te kalır; günlük ve profil ikisini birlikte gösterir. İçe aktarmanın yazdığı satır `import_id` ve `import_key` taşır (aşağıda).
 - **media_finishes (eski):** günlükten önce "İzledim" işaretleri (kişi ve öge başına bir satır). 0012 migration'ı satırlarını `diary_entries`'e kopyaladı (görünürlük aynı kalır: listesi silinmiş olan gizli); artık okunmuyor ve yazılmıyor, sonra kaldırılacak.
+
+### İçe aktarma
+- **imports:** bir Letterboxd ya da Goodreads aktarımı: kimin, hangi kaynaktan, durumu (`running` yazılıyor ya da yarıda kaldı, `done`, `undone` geri alındı) ve kaç satır eklediği, değiştirdiği, listelere kaç öge koyduğu. `changes` aktarımın değiştirdiği günlük satırlarının önceki hâli (gün, puan, not, "Yeniden" ve önceki aktarım bilgisi): "Geri al" bunları geri yazar, aktarımın eklediği satırları ve açtığı listeleri siler. Kullanıcı silinirse aktarımları da silinir; aktarım silinirse satırlarındaki `import_id` boşalır.
+- **import_matches:** kişinin dosyasındaki her başlığın neye çıktığı (anahtar dosyadaki başlık: Letterboxd'da ad ve yıl, Goodreads'te kitap kimliği). Aynı dosya yeniden yüklenince kaynaklara sorulmaz; yalnız `missing` bir günden eskiyse yeniden aranır. `by_person` kişinin kendi seçimi ya da "Atla"sı: otomatik arama onu ezmez.
+- **diary_entries / lists üstündeki `import_key`:** kaynaktaki izlemenin ya da listenin kalıcı anahtarı (ör. `letterboxd:diary:<adres>`, `goodreads:read:<kimlik>`), kişi başına kısmi tekil index'le. Aynı dosyayı yeniden yüklemek satırı ya da listeyi çoğaltmaz, yarıda kalan aktarım kaldığı yerden sürer. Kişinin kendi yazdığı satırda boştur.
 
 ### Pano
 - **board_notes:** bir ortak listenin (`challenge_id`) ya da grubun kendisinin (`challenge_id` boş) panosundaki notlar: isteğe bağlı başlık, düz metin gövde, sabitleme. Gövdede `[ ]` / `[x]` ile başlayan satırlar işaretlenebilir liste olarak okunur; ayrı bir satır tablosu yok, çünkü notlar elle yazılıyor ve olduğu gibi yapıştırılıyor. Silinen not `deleted_at` ile gizlenir, silen kişi 10 dakika içinde geri alabilir. `created_by` / `updated_by` kim yazdı, kim son düzenledi. Motor bu tabloyu hiç okumaz.
