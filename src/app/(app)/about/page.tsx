@@ -20,6 +20,7 @@ const OPEN_SOURCE = [
   ["date-fns", "MIT", "https://date-fns.org"],
   ["dnd kit", "MIT", "https://dndkit.com"],
   ["fflate", "MIT", "https://github.com/101arrowz/fflate"],
+  ["web-push", "MPL-2.0", "https://github.com/web-push-libs/web-push"],
   ["Lucide ikonları", "ISC", "https://lucide.dev"],
   ["Geist yazı tipi", "SIL Open Font License 1.1", "https://vercel.com/font"],
 ] as const;
@@ -140,6 +141,15 @@ export default function AboutPage() {
             gitmez. Ülkeyi Hesabım&apos;dan seçersen hesabında saklanır. Seçmezsen barındırma servisi Vercel&apos;in bağlantından
             çıkardığı ülke kodu (ör. TR) yalnız o istekte kullanılır ve saklanmaz; kod yoksa Türkiye seçilir. Platform logoları
             tarayıcın tarafından image.tmdb.org&apos;dan yüklenir.
+          </li>
+          <li>
+            <span className="text-foreground">Telefon bildirimleri:</span> Hesabım&apos;dan bir cihazda açarsan tarayıcın kendi
+            bildirim servisinden bir adres ve şifreleme anahtarları alır: Chrome, Samsung Internet ve Opera&apos;da Google (Firebase Cloud
+            Messaging), Firefox&apos;ta Mozilla, Safari&apos;de Apple, Edge&apos;de Microsoft. Claquette bu adresi, anahtarları ve cihazın
+            adını (ör. “Android · Chrome”) saklar; bildirimleri o servis üzerinden, yalnız senin tarayıcının açabileceği şekilde
+            şifreli gönderir. Servis bildirimin içeriğini göremez, ne zaman geldiğini ve büyüklüğünü görür. Günlük hatırlatma sabahları
+            barındırma servisi Vercel&apos;in zamanlanmış göreviyle çalışır. Cihazı kaldırınca, bildirimleri kapatınca ya da o cihazda
+            çıkış yapınca adres silinir.
           </li>
           <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle

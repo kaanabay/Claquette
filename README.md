@@ -26,6 +26,7 @@ Başlangıçta iki kişi için tasarlandı; grup, katılımcı, liste kuralı ve
 - **Günlük:** Letterboxd'daki gibi, bitirdiğin her şey gün gün: puanı, notu ve yeniden izleme olup olmadığıyla. Kişisel listedeki "İzledim" günlüğe yazar; hiçbir listede olmayan bir şeyi de günlüğe doğrudan eklersin. Aynı filmi iki kez izlemek iki satırdır. Ortak listelerde bitirdiklerin de günlükte görünür. Gizli bir listede işaretlediğin ya da "Yalnız ben göreyim" dediğin kayıtlar profilinde başkasına görünmez.
 - **Yıl özeti:** günlükten yılın sayıları: kaç kayıt, aylara ve türlere göre dağılım, en yüksek puan verdiklerin, en çok bitirdiğin yönetmen ve yazarlar, yılın ilki ve sonuncusu. Paylaşmak için görsel olarak indirilir. Gruplarındaki kişiler senin özetini, profilinde gördükleri kadarıyla görür.
 - **Nerede izlenir:** TMDB'den gelen film ve dizilerin hangi platformda izlendiği (abonelikle, ücretsiz, kiralık, satılık), JustWatch verisiyle: ortak listedeki ögenin sayfasında ve kişisel listede ögenin menüsünde. Ülke Hesabım'dan seçilir; seçilmezse bağlantının ülkesi (saklanmaz), o da yoksa Türkiye.
+- **Telefon bildirimleri:** zildeki bildirimler ve sabah bir hatırlatma ("öneri sırası sende", "bir öneri cevabını bekliyor", "2 gün kaldı") Claquette kapalıyken de telefona ya da bilgisayara gelir. Hesabım'dan cihaz cihaz açılır; ne geleceği seçilir, çıkış yapınca o cihazın bildirimleri kapanır. Claquette ana ekrana uygulama olarak eklenebilir (iPhone'da bildirimler için gerekli).
 - **Esnek durum akışları:** Varsayılan akış *Önerildi → Kabul Edildi → Tamamlandı / Reddedildi*. Grup kendi akışını (ör. "Okunuyor" adımıyla) arayüzden oluşturabilir.
 - **Takip:** Zaman çerçeveyi verir, tamamlanmayı kişiler belirler. Herkes kendi durumunu (Sırada / Okuyorum / Okudum / Yarım bıraktım) ve 1–10 puanını işaretler; liste kartındaki tek dokunuşluk "İzledim/Okudum" düğmesi geri alınabilir. Bitirdiğin gün işaretlediğin gündür, ögenin sayfasından değiştirilir. Öge, ait olduğu herkes bitirince "Tamamlandı" olur, biri işaretini geri alırsa yeniden açılır. Turu bitmiş ama bitirmeyeni olan öge "Zamanı geçti" diye görünür; kartta kimlerin bitirdiği görünür.
 - **Notlar:** Grupla paylaşılan ya da sadece sana görünen notlar, spoiler gizleme.
@@ -66,6 +67,9 @@ cp .env.example .env.local   # Windows PowerShell: Copy-Item .env.example .env.l
 | `REGISTRATION_CODE` | | Doluysa kayıt olurken istenir. Uygulama internete açık olduğu için önerilir |
 | `TMDB_API_KEY` | | Yoksa film/dizi araması kapanır, elle ekleme çalışır |
 | `GOOGLE_BOOKS_API_KEY` | | Anahtarsız da çalışır ama paylaşımlı kota çabuk dolar (HTTP 429) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Telefon bildirimleri için anahtar çifti (`npx web-push generate-vapid-keys`); yoksa bildirimler kapalı |
+| `VAPID_SUBJECT` | | Bildirim servislerinin ulaşacağı `mailto:` ya da `https:` adresi; boşsa sitenin adresi |
+| `CRON_SECRET` | | Vercel'in günlük hatırlatma görevi bununla çağırır; yoksa görev çalışmaz |
 
 Gizli anahtar üretmek için:
 

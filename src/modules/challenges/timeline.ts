@@ -34,11 +34,17 @@ export function addBlockedReason(input: { reason: string; today: string; startsO
   return input.reason;
 }
 
-/** "3 gün kaldı", "son gün" — null for open-ended rounds. */
-export function daysLeft(endsOn: string | null, today: string): string | null {
+/** Days until a round's last day (0 on it) — null for open-ended rounds and rounds that are over. */
+export function daysUntil(endsOn: string | null, today: string): number | null {
   if (!endsOn) return null;
   const days = differenceInCalendarDays(parseISO(endsOn), parseISO(today));
-  if (days < 0) return null;
+  return days < 0 ? null : days;
+}
+
+/** "3 gün kaldı", "son gün" — null for open-ended rounds. */
+export function daysLeft(endsOn: string | null, today: string): string | null {
+  const days = daysUntil(endsOn, today);
+  if (days === null) return null;
   return days === 0 ? "son gün" : `${days} gün kaldı`;
 }
 

@@ -68,6 +68,17 @@ Anahtarsız da çalışır, ancak Google anahtarsız istekleri IP başına payla
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
+Telefon bildirimleri için (isteğe bağlı) bir VAPID anahtar çifti ve cron şifresi:
+
+```bash
+# VAPID_PUBLIC_KEY ve VAPID_PRIVATE_KEY (Public Key ve Private Key satırları)
+npx web-push generate-vapid-keys
+# CRON_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Anahtar çiftini bir kez üret ve değiştirme: değişirse herkesin cihazında bildirimleri yeniden açması gerekir.
+
 `REGISTRATION_CODE` için arkadaşlarına söyleyeceğin uzun bir kod seç, ör. 3-4 rastgele kelime. Kayıt formunda deneme
 sınırı yok; kısa ya da bir yerde yazılı duran bir kodu kullanma. Boş bırakırsan adresi bulan herkes hesap açıp API
 kotalarını harcayabilir.
@@ -87,6 +98,9 @@ kotalarını harcayabilir.
    | `SITE_ADMINS` | *İsteğe bağlı.* Site yöneticisinin kullanıcı adı (birden çoksa virgülle). Bütün grupları yönetir, `/admin` sayfasından şifre sıfırlar. Değiştirince yeniden deploy et. |
    | `TMDB_API_KEY` | TMDB anahtarı/token'ı |
    | `GOOGLE_BOOKS_API_KEY` | Google anahtarı |
+   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | *İsteğe bağlı.* 4. adımda üretilen anahtar çifti. Yoksa telefon bildirimleri kapalı kalır. |
+   | `VAPID_SUBJECT` | *Boş bırakılabilir.* Bildirim servislerinin sana ulaşacağı adres (`mailto:…` ya da `https://…`). Boşsa sitenin adresi kullanılır. |
+   | `CRON_SECRET` | *İsteğe bağlı.* 4. adımda üretilen değer. Vercel günlük hatırlatma görevini (`vercel.json` → `crons`) bu şifreyle çağırır; yoksa görev çalışmaz. |
    | `BETTER_AUTH_URL` | *Boş bırakılabilir.* Uygulama Vercel'in üretim adresini kendisi bulur. Kendi alan adını bağlarsan `https://alanadin.com` yaz; paylaşılan listelerin link önizlemeleri de bu adresi kullanır. |
 
    `.env.local`'ı **Import .env** ile olduğu gibi yükleme: içindeki `DATABASE_URL` ve `BETTER_AUTH_URL` yerel adresleri

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CheckCheck, X } from "lucide-react";
+import { Bell, CheckCheck, Smartphone, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -223,6 +223,13 @@ export function NotificationBell() {
               </button>
             ) : null}
           </div>
+          <Link
+            href="/account#push"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:bg-muted"
+          >
+            <Smartphone className="size-3.5" /> Telefon bildirimleri
+          </Link>
         </div>
       ) : null}
     </div>

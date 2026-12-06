@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type Executor } from "@/db";
 import { activities, challenges, users } from "@/db/schema";
+import { pushActivityLater } from "@/modules/push/deliver";
 
 export type ActivityType =
   | "group.created"
@@ -42,14 +43,19 @@ export async function logActivity(
     data?: Record<string, unknown>;
   },
 ): Promise<void> {
-  await executor.insert(activities).values({
-    groupId: input.groupId,
-    challengeId: input.challengeId ?? null,
-    entryId: input.entryId ?? null,
-    actorId: input.actorId,
-    type: input.type,
-    data: input.data ?? {},
-  });
+  const [row] = await executor
+    .insert(activities)
+    .values({
+      groupId: input.groupId,
+      challengeId: input.challengeId ?? null,
+      entryId: input.entryId ?? null,
+      actorId: input.actorId,
+      type: input.type,
+      data: input.data ?? {},
+    })
+    .returning({ id: activities.id });
+  // The bell reads the log itself; phones get it pushed once the response is out.
+  pushActivityLater(row.id);
 }
 
 export type ActivityItem = {

@@ -63,15 +63,15 @@ ile derleme sırasında indirilir; depoda yazı tipi dosyası yoktur.
 
 ## Açık kaynak bağımlılıklar
 
-Üretim bağımlılıkları doğrudan ve dolaylı olarak 114 paketten oluşur. Hiçbiri GPL ya da AGPL lisanslı değildir.
+Üretim bağımlılıkları doğrudan ve dolaylı olarak 131 paketten oluşur. Hiçbiri GPL ya da AGPL lisanslı değildir.
 
 | Lisans | Paket sayısı |
 | --- | --- |
-| MIT | 93 |
-| Apache-2.0 | 9 |
-| ISC | 3 |
-| BSD-3-Clause | 2 |
-| MPL-2.0 | 2 |
+| MIT | 105 |
+| Apache-2.0 | 10 |
+| ISC | 5 |
+| BSD-3-Clause | 3 |
+| MPL-2.0 | 3 |
 | Apache-2.0 AND LGPL-3.0-or-later | 2 |
 | Unlicense | 1 |
 | 0BSD | 1 |
@@ -81,6 +81,8 @@ MIT dışındaki kayda değer lisanslar:
 
 - **sharp / libvips (LGPL-3.0-or-later):** Next.js'in görsel işleme için isteğe bağlı kurduğu, önceden derlenmiş bir
   kütüphanedir. Depoda yer almaz. `npm install` ile kurulur ve değiştirilmeden, dinamik olarak kullanılır.
+- **web-push (MPL-2.0):** Telefon bildirimlerini tarayıcıların bildirim servislerine şifreleyip gönderen kütüphanedir. Yalnız
+  sunucuda, değiştirilmeden kullanılır.
 - **lightningcss (MPL-2.0):** Test araç zincirinden (Vite) gelen bir CSS aracıdır. Değiştirilmeden kullanılır ve tarayıcıya
   gönderilen koda girmez.
 - **caniuse-lite (CC-BY-4.0):** Tarayıcı destek verisidir ve derleme sırasında kullanılır. Veri, Alexis Deveria'nın
@@ -92,7 +94,7 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 (optional peer) olarak bildirdiği için npm onları üretim ağacında sayar. Bu araçlar yayınlanan uygulamaya girmez.
 
 <details>
-<summary>Bütün üretim bağımlılıkları (114 paket, 2026-12-03 itibarıyla <code>package-lock.json</code>'daki sürümler)</summary>
+<summary>Bütün üretim bağımlılıkları (131 paket, 2026-12-06 itibarıyla <code>package-lock.json</code>'daki sürümler)</summary>
 
 | Paket | Sürüm | Lisans |
 | --- | --- | --- |
@@ -143,10 +145,14 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | @types/react | 19.3.0 | MIT |
 | @vitest/mocker | 5.0.5 | MIT |
 | @vitest/spy | 5.0.5 | MIT |
+| agent-base | 9.0.0 | MIT |
+| asn1.js | 5.4.1 | MIT |
 | assertion-error | 2.0.1 | MIT |
 | baseline-browser-mapping | 2.11.29 | Apache-2.0 |
 | better-auth | 1.7.10 | MIT |
 | better-call | 1.4.2 | MIT |
+| bn.js | 4.12.5 | MIT |
+| buffer-equal-constant-time | 1.0.1 | BSD-3-Clause |
 | buffer-from | 1.1.2 | MIT |
 | caniuse-lite | 1.0.30001816 | CC-BY-4.0 |
 | chai | 6.3.0 | MIT |
@@ -155,10 +161,12 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | clsx | 2.1.1 | MIT |
 | csstype | 3.2.3 | MIT |
 | date-fns | 4.4.0 | MIT |
+| debug | 4.4.3 | MIT |
 | defu | 6.1.7 | MIT |
 | detect-libc | 2.1.2 | Apache-2.0 |
 | drizzle-kit | 0.31.11 | MIT |
 | drizzle-orm | 0.45.4 | Apache-2.0 |
+| ecdsa-sig-formatter | 1.0.11 | Apache-2.0 |
 | es-module-lexer | 2.3.2 | MIT |
 | esbuild | 0.25.12 | MIT |
 | esbuild | 0.28.2 | MIT |
@@ -168,13 +176,20 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | fdir | 6.5.0 | MIT |
 | fflate | 0.8.3 | MIT |
 | get-tsconfig | 4.14.3 | MIT |
+| http_ece | 1.2.1 | MIT |
+| https-proxy-agent | 9.1.0 | MIT |
+| inherits | 2.0.4 | ISC |
 | jiti | 2.7.0 | MIT |
 | jose | 6.2.12 | MIT |
+| jwa | 2.0.1 | MIT |
+| jws | 4.0.1 | MIT |
 | kysely | 0.29.6 | MIT |
 | lightningcss | 1.33.0 | MPL-2.0 |
 | lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 |
 | lucide-react | 1.58.0 | ISC |
 | magic-string | 1.4.3 | MIT |
+| minimalistic-assert | 1.0.1 | ISC |
+| ms | 2.1.3 | MIT |
 | nanoid | 3.3.20 | MIT |
 | nanostores | 1.5.5 | MIT |
 | next | 16.4.6 | MIT |
@@ -184,11 +199,14 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | postcss | 8.5.23 | MIT |
 | postcss | 8.5.30 | MIT |
 | postgres | 3.4.9 | Unlicense |
+| proxy-agent-negotiate | 1.1.0 | MIT |
 | react | 19.3.0 | MIT |
 | react-dom | 19.3.0 | MIT |
 | resolve-pkg-maps | 1.0.0 | MIT |
 | rolldown | 1.2.14 | MIT |
 | rou3 | 0.9.2 | MIT |
+| safe-buffer | 5.2.1 | MIT |
+| safer-buffer | 2.1.2 | MIT |
 | scheduler | 0.28.0 | MIT |
 | semver | 7.8.5 | ISC |
 | server-only | 0.0.1 | MIT |
@@ -208,6 +226,7 @@ Listede drizzle-kit, Vitest ve esbuild gibi geliştirme araçları da var: bette
 | undici-types | 6.21.0 | MIT |
 | vite | 8.3.4 | MIT |
 | vitest | 5.0.5 | MIT |
+| web-push | 4.0.0 | MPL-2.0 |
 | why-is-node-running | 3.2.1 | MIT |
 | zod | 4.6.7 | MIT |
 

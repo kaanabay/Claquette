@@ -31,7 +31,14 @@ const doc = (kind: ExportDoc["kind"], title: string, items: ExportItem[]): Expor
 
 const data: AccountData = {
   exportedAt: new Date("2026-10-28T18:00:00Z"),
-  user: { name: "Kaan Abay", username: "kaan", email: "kaan@example.com", joinedAt: new Date("2026-10-16T10:00:00Z"), country: "DE" },
+  user: {
+    name: "Kaan Abay",
+    username: "kaan",
+    email: "kaan@example.com",
+    joinedAt: new Date("2026-10-16T10:00:00Z"),
+    country: "DE",
+    phoneNotifications: { activity: true, reminders: false, devices: [{ label: "Android · Chrome", addedAt: new Date("2026-12-06T09:00:00Z") }] },
+  },
   personalLists: [
     { doc: doc("list", "2026 Top 10", [item("İz Sürücü", { originalTitle: "Сталкер", internationalTitle: "Stalker", rank: 1 })]), visibility: "public" },
     { doc: doc("list", "2026 top 10", []), visibility: "private" },
@@ -128,6 +135,11 @@ describe("buildAccountArchive", () => {
     const json = JSON.parse(strFromU8(files["veriler.json"]));
     expect(json.user.email).toBe("kaan@example.com");
     expect(json.user.country).toBe("DE");
+    expect(json.user.phoneNotifications).toEqual({
+      activity: true,
+      reminders: false,
+      devices: [{ label: "Android · Chrome", addedAt: "2026-12-06T09:00:00.000Z" }],
+    });
     expect(json.groups[0].lists[0].items[0].myRating).toBe(9);
   });
 });

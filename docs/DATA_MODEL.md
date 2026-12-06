@@ -29,6 +29,9 @@ erDiagram
   groups ||--o{ activities : "olay günlüğü"
   users ||--o| notification_state : "neye kadar okudu"
   activities ||--o{ notification_reads : "tek tek okunanlar"
+  users ||--o{ push_subscriptions : "bildirim alan cihazlar"
+  sessions ||--o{ push_subscriptions : "açıldığı oturum"
+  users ||--o| push_settings : "ne gelsin"
   users ||--o{ lists : "kişisel listeler"
   lists ||--o{ list_items : "ögeler"
   media_items ||--o{ list_items : "içerik"
@@ -202,6 +205,22 @@ erDiagram
     uuid activity_id PK
     timestamptz read_at
   }
+  push_subscriptions {
+    uuid id PK
+    text user_id FK
+    text session_id FK "çıkış yapınca silinir"
+    text endpoint UK "tarayıcının bildirim servisindeki adresi"
+    text p256dh "şifreleme anahtarı"
+    text auth
+    text label "Android · Chrome"
+  }
+  push_settings {
+    text user_id PK
+    bool activity "zildekiler"
+    bool reminders "günlük hatırlatma"
+    text_array reminded_keys "son hatırlatmanın söyledikleri"
+    timestamptz reminded_at
+  }
 ```
 
 ## Tablolar
@@ -248,6 +267,8 @@ erDiagram
 ### Bildirimler
 - **notification_state:** kişinin bildirimlerini neye kadar okuduğu (`read_before`); "Tümünü okundu yap" bunu ileri alır. Satırı olmayan kişi hesabını açtığı andan önceki her şeyi okumuş sayılır; bildirimler gelince var olan kullanıcılar için migration geçmişi okunmuş saydı.
 - **notification_reads:** `read_before`'dan sonra tek tek okunan bildirimler. Bildirimlerin kendisi ayrı bir tabloda değil: kişinin gruplarındaki ve listelerindeki olay kaydı, kimin için olduğu okunurken hesaplanır (bkz. [ARCHITECTURE.md §6.5](ARCHITECTURE.md#65-bildirimler)).
+- **push_subscriptions:** telefon bildirimlerini açan her tarayıcının bildirim servisindeki adresi (`endpoint`, Google, Mozilla, Apple ya da Microsoft'ta) ve iletileri o tarayıcı için şifreleyen anahtarlar. Satır açıldığı oturuma bağlı: çıkış yapınca ya da oturum kapatılınca silinir, süresi geçmiş oturumun cihazına bildirim gitmez. Servis "bu adres yok" derse (404, 410) satır silinir. Aynı tarayıcı yeniden açınca satır yeni oturuma geçer (`endpoint` tekil).
+- **push_settings:** kişinin cihazlarına ne gelsin: zildeki bildirimler (`activity`), günlük hatırlatma (`reminders`); satırı yoksa ikisi de açık. `reminded_keys` son hatırlatmanın söz ettiği işler: ertesi gün yalnız yeni bir şey varsa hatırlatılır (bkz. [ARCHITECTURE.md §6.13](ARCHITECTURE.md#613-telefon-bildirimleri)).
 
 ## Tasarım kararları
 

@@ -12,6 +12,8 @@ import { getProfile } from "@/modules/auth/queries";
 import { requireUser } from "@/modules/auth/session";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { profileHref } from "@/modules/people/components/person-link";
+import { PushSettings } from "@/modules/push/components/push-settings";
+import { getPushPanel } from "@/modules/push/queries";
 import { CountryForm } from "@/modules/watch/components/country-form";
 import { countryOptions } from "@/modules/watch/domain";
 import { COUNTRY_HEADER, getCountrySetting } from "@/modules/watch/queries";
@@ -28,7 +30,11 @@ export default function AccountPage() {
 
 async function Account() {
   const user = await requireUser();
-  const [profile, country] = await Promise.all([getProfile(user.id), getCountrySetting(user.id, (await headers()).get(COUNTRY_HEADER))]);
+  const [profile, country, push] = await Promise.all([
+    getProfile(user.id),
+    getCountrySetting(user.id, (await headers()).get(COUNTRY_HEADER)),
+    getPushPanel(user.id),
+  ]);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -58,6 +64,23 @@ async function Account() {
         </CardHeader>
         <CardContent>
           <ChangePasswordForm />
+        </CardContent>
+      </Card>
+
+      <Card id="push" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle>Telefon bildirimleri</CardTitle>
+          <CardDescription>Zildeki bildirimler ve günlük hatırlatma, Claquette kapalıyken de telefonuna ya da bilgisayarına gelsin.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <PushSettings panel={push} />
+          {push.publicKey ? (
+            <p className="text-xs text-muted-foreground">
+              Açınca tarayıcın kendi bildirim servisinden (Chrome&apos;da Google, Firefox&apos;ta Mozilla, Safari&apos;de Apple, Edge&apos;de
+              Microsoft) bir adres alır; Claquette bu adresi saklar ve bildirimleri şifreli olarak o servis üzerinden gönderir. Bir cihazda
+              çıkış yapınca o cihazın bildirimleri de kapanır.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

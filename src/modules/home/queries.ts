@@ -9,7 +9,7 @@ import { defaultSlot, loadSlotOptions, planningRules, type SlotOption } from "@/
 import { syncRounds } from "@/modules/challenges/rounds";
 import { getSuggestionState } from "@/modules/challenges/suggestions";
 import { loadSharedListSummaries } from "@/modules/challenges/summaries";
-import { daysLeft, endedAgo, startsIn } from "@/modules/challenges/timeline";
+import { daysLeft, daysUntil, endedAgo, startsIn } from "@/modules/challenges/timeline";
 import { answerOf, type PlanChoice } from "@/modules/entries/answer";
 import { loadEntryCards, type EntryCard } from "@/modules/entries/queries";
 import { listMyGroups } from "@/modules/groups/queries";
@@ -25,6 +25,8 @@ export type TurnTask = {
   roundIndex: number;
   /** "3 gün kaldı" / "son gün"; null for open-ended turns. */
   deadline: string | null;
+  /** The same in days (0: the last day), for the daily reminder. */
+  daysLeft: number | null;
 };
 
 /** The dashboard answers "what is on now, and what should I do next?" across the user's shared lists. */
@@ -62,6 +64,7 @@ export async function getHome(userId: string) {
       remaining: options.remaining,
       roundIndex: round.index,
       deadline: daysLeft(round.endsOn, todayIn(challenge.timezone)),
+      daysLeft: daysUntil(round.endsOn, todayIn(challenge.timezone)),
     });
   }
 
@@ -165,7 +168,11 @@ export async function getHome(userId: string) {
     assigned: myChallenges.length
       ? {
           overdue: byTime.overdue.map((card) => ({ card, note: endedAgo(card.roundEndsOn, todayOf(card)) })),
-          current: byTime.current.map((card) => ({ card, note: daysLeft(card.roundEndsOn, todayOf(card)) })),
+          current: byTime.current.map((card) => ({
+            card,
+            note: daysLeft(card.roundEndsOn, todayOf(card)),
+            daysLeft: daysUntil(card.roundEndsOn, todayOf(card)),
+          })),
           upcoming: byTime.upcoming.map((card) => ({
             card,
             note: card.roundStartsOn ? startsIn(card.roundStartsOn, todayOf(card)) : null,

@@ -28,8 +28,18 @@ export type BoardNoteExport = {
 
 export type AccountData = {
   exportedAt: Date;
-  /** `country`: the one chosen for "Nerede izlenir" (empty = automatic). */
-  user: { name: string; username: string | null; email: string; joinedAt: Date; country: string | null };
+  /**
+   * `country`: the one chosen for "Nerede izlenir" (empty = automatic). `phoneNotifications`: what they
+   * want pushed and the devices that get it (by name; their push addresses stay out).
+   */
+  user: {
+    name: string;
+    username: string | null;
+    email: string;
+    joinedAt: Date;
+    country: string | null;
+    phoneNotifications: { activity: boolean; reminders: boolean; devices: { label: string; addedAt: Date }[] };
+  };
   personalLists: { doc: ExportDoc; visibility: "private" | "public" }[];
   groups: {
     name: string;

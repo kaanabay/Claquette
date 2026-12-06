@@ -2,11 +2,12 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { boardNotes, challenges, entries, groupMembers, groups, mediaItems, notes, users } from "@/db/schema";
+import { boardNotes, challenges, entries, groupMembers, groups, mediaItems, notes, pushSubscriptions, users } from "@/db/schema";
 import { loadDiary } from "@/modules/diary/queries";
 import { listMyLists, loadFinishedShelf } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { formatTitle } from "@/modules/media/titles";
+import { getPushChoices } from "@/modules/push/queries";
 import type { AccountData, BoardNoteExport } from "./archive";
 import type { ExportDoc } from "./document";
 import { getChallengeExport, getListExport } from "./queries";
@@ -18,7 +19,7 @@ const author = alias(users, "author");
  * the shared lists and boards of every group they are in, and the notes they wrote.
  */
 export async function loadAccountData(userId: string): Promise<AccountData> {
-  const [[user], myLists, memberships] = await Promise.all([
+  const [[user], myLists, memberships, pushChoices, pushDevices] = await Promise.all([
     db.select({ name: users.name, username: users.username, email: users.email, joinedAt: users.createdAt, country: users.country }).from(users).where(eq(users.id, userId)),
     listMyLists(userId),
     db
@@ -27,6 +28,12 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       .innerJoin(groups, eq(groups.id, groupMembers.groupId))
       .where(eq(groupMembers.userId, userId))
       .orderBy(asc(groups.name)),
+    getPushChoices(userId),
+    db
+      .select({ label: pushSubscriptions.label, addedAt: pushSubscriptions.createdAt })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId))
+      .orderBy(asc(pushSubscriptions.createdAt)),
   ]);
   const groupIds = memberships.map((group) => group.id);
 
@@ -87,7 +94,14 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
 
   return {
     exportedAt: new Date(),
-    user: { name: user?.name ?? "", username: user?.username ?? null, email: user?.email ?? "", joinedAt: user?.joinedAt ?? new Date(), country: user?.country ?? null },
+    user: {
+      name: user?.name ?? "",
+      username: user?.username ?? null,
+      email: user?.email ?? "",
+      joinedAt: user?.joinedAt ?? new Date(),
+      country: user?.country ?? null,
+      phoneNotifications: { ...pushChoices, devices: pushDevices },
+    },
     personalLists: myLists.flatMap((list, i) => {
       const doc = personalDocs[i];
       return doc ? [{ doc, visibility: list.visibility }] : [];

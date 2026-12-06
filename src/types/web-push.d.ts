@@ -1,0 +1,25 @@
+// web-push 4 ships no types; this is the part Claquette uses (src/modules/push/send.ts).
+declare module "web-push" {
+  export type PushSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+  export type RequestOptions = {
+    TTL?: number;
+    urgency?: "very-low" | "low" | "normal" | "high";
+    topic?: string;
+    timeout?: number;
+    vapidDetails?: { subject: string; publicKey: string; privateKey: string };
+  };
+
+  export type SendResult = { statusCode: number; body: string; headers: Record<string, string> };
+
+  export class WebPushError extends Error {
+    statusCode: number;
+    headers: Record<string, string>;
+    body: string;
+    endpoint: string;
+  }
+
+  export function sendNotification(subscription: PushSubscription, payload?: string | Buffer | null, options?: RequestOptions): Promise<SendResult>;
+
+  export function generateVAPIDKeys(): { publicKey: string; privateKey: string };
+}

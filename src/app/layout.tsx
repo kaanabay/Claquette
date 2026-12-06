@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   metadataBase: process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL) : undefined,
   title: { default: "Claquette", template: "%s · Claquette" },
   description: "Arkadaşlarınla ortak kitap ve film listeleri: planlar, öneriler, notlar ve puanlar. Kendi listelerini de tut ve paylaş.",
+  // Added to an iPhone's home screen, it opens as an app under its own name (see manifest.ts).
+  appleWebApp: { capable: true, title: "Claquette", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

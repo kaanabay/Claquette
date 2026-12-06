@@ -108,6 +108,12 @@ Rules that keep this codebase working:
 - Notifications (`src/modules/notifications`) are the activity log read per person: nothing is copied per user, only
   what they read (`notification_state.read_before`, `notification_reads`). A new activity type notifies the group's
   members and the list's participants unless `isNotifiable` says otherwise; the bell asks `/api/notifications`.
+- Phone notifications (`src/modules/push`, Web Push) follow the bell: `logActivity` hands each activity to
+  `pushActivityLater`, which pushes after the response (`after()`) by the bell's rules; don't push activities from
+  anywhere else. The server posts only to known push services (`isPushEndpoint`); a subscription belongs to the session
+  it was made in (signing out deletes it). The daily reminder (`/api/cron/reminders`, Vercel Cron with `CRON_SECRET`)
+  reads `getHome` and speaks only of what is new since the last one (`planReminder`). `public/sw.js` only shows
+  notifications: it has no fetch handler, keep it that way. Without VAPID keys nothing is sent.
 - "İzledim" on a personal list writes a row of the person's diary (`diary_entries`, `src/modules/diary`): the mark is
   the item having diary rows, a mark of the person on the catalog item, not of the list. It shows on every list of
   theirs holding the item and stays after the item leaves the list; watching again is another row ("Yeniden"). The

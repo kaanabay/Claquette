@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBlockedReason, daysLeft, endedAgo, startsIn } from "./timeline";
+import { addBlockedReason, daysLeft, daysUntil, endedAgo, startsIn } from "./timeline";
 
 describe("addBlockedReason", () => {
   const base = { reason: "Şu an aktif bir tur yok.", today: "2026-10-23", startsOn: "2027-01-01" };
@@ -22,6 +22,15 @@ describe("daysLeft", () => {
     expect(daysLeft("2026-10-23", "2026-10-23")).toBe("son gün");
     expect(daysLeft("2026-10-22", "2026-10-23")).toBeNull();
     expect(daysLeft(null, "2026-10-23")).toBeNull();
+  });
+});
+
+describe("daysUntil", () => {
+  it("gives the same count as a number", () => {
+    expect(daysUntil("2026-10-25", "2026-10-23")).toBe(2);
+    expect(daysUntil("2026-10-23", "2026-10-23")).toBe(0);
+    expect(daysUntil("2026-10-22", "2026-10-23")).toBeNull();
+    expect(daysUntil(null, "2026-10-23")).toBeNull();
   });
 });
 
