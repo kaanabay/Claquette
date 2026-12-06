@@ -15,6 +15,7 @@ import {
   addListItem,
   addListItems,
   createList,
+  createListWithItem,
   deleteList,
   finishListItem,
   type FinishUndo,
@@ -24,6 +25,7 @@ import {
   restoreListItem,
   setListArchived,
   undoFinish,
+  undoNewList,
   unfinish,
   updateList,
   updateListItemDate,
@@ -170,6 +172,46 @@ export async function addToMyListAction(input: {
     return { itemId };
   } catch (error) {
     return { error: toActionState(error)?.error ?? "Öge eklenemedi." };
+  }
+}
+
+const newListSchema = addToListSchema.omit({ listId: true }).extend({ title: listFieldsSchema.shape.title });
+
+/**
+ * "Yeni liste" in "Listeme ekle": a new private, unranked list with the item on it. Called directly;
+ * hands back the new list (the menu shows it at once) and the row, for the notice's "Geri al".
+ */
+export async function createListWithItemAction(input: {
+  title: string;
+  mediaItemId: string;
+  mediaType: string;
+}): Promise<{ error: string } | { listId: string; itemId: string; title: string }> {
+  const user = await requireUser();
+  const parsed = newListSchema.safeParse(input);
+  if (!parsed.success) {
+    const titleIssue = parsed.error.issues.find((issue) => issue.path[0] === "title");
+    return { error: titleIssue?.message ?? "Liste oluşturulamadı." };
+  }
+  const { title, mediaItemId, mediaType } = parsed.data;
+  try {
+    const created = await createListWithItem(user.id, title, { kind: "catalog", mediaItemId, mediaType });
+    refresh();
+    return { ...created, title };
+  } catch (error) {
+    return { error: toActionState(error)?.error ?? "Liste oluşturulamadı." };
+  }
+}
+
+/** The notice's "Geri al" after "Yeni liste": the item comes off, and the list goes if it is left empty. */
+export async function undoNewListAction(listId: string, itemId: string): Promise<{ error: string } | { deleted: boolean }> {
+  const user = await requireUser();
+  if (!z.uuid().safeParse(listId).success || !z.uuid().safeParse(itemId).success) return { error: "Liste bulunamadı." };
+  try {
+    const result = await undoNewList(user.id, listId, itemId);
+    refresh();
+    return result;
+  } catch (error) {
+    return { error: toActionState(error)?.error ?? "Geri alınamadı." };
   }
 }
 

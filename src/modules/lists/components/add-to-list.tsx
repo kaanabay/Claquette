@@ -1,14 +1,15 @@
 "use client";
 
-import { Check, ListPlus } from "lucide-react";
+import { Check, ListPlus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/menu";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/fields";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
-import { addToMyListAction, removeListItemAction } from "../actions";
-import { addedToListNotice, noTargetsNote, type ListTarget } from "../domain";
+import { addToMyListAction, createListWithItemAction, removeListItemAction, undoNewListAction } from "../actions";
+import { addedToListNotice, newListNotice, noTargetsNote, type ListTarget } from "../domain";
 
 /** The item to add: its catalog id and type, and its name for the notice. */
 export type ItemToAdd = { mediaItemId: string; mediaType: string; title: string };
@@ -64,12 +65,15 @@ export function AddToListMenu({ item, button = false, className }: { item: ItemT
 /**
  * The person's lists outside the archive, inside a `Menu`: a tap puts the item at the end of that list
  * (the notice's "Geri al" takes it off again); a list that holds it already says so and leads to it.
- * Loaded when the menu opens, and ahead of that on a hover or a focus, so every opening is fresh.
- * `besides`: the list the menu belongs to, left out.
+ * "Yeni liste" names a new list that starts with the item. Loaded when the menu opens, and ahead of that
+ * on a hover or a focus, so every opening is fresh. `besides`: the list the menu belongs to, left out.
  */
 export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item: ItemToAdd; besides?: string; heading?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [targets, setTargets] = useState<Targets | "failed" | null>(null);
+  // The "Yeni liste" field: shown after a tap on its row (at once when there is no list to offer),
+  // folded again when the menu closes.
+  const [naming, setNaming] = useState(false);
 
   useEffect(() => {
     const menu = ref.current?.closest("details");
@@ -88,6 +92,7 @@ export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item:
     };
     const onToggle = () => {
       if (menu.open) load();
+      else setNaming(false);
     };
     menu.addEventListener("pointerenter", ahead);
     menu.addEventListener("focusin", ahead);
@@ -109,6 +114,11 @@ export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item:
     );
   }
 
+  /** The menu's lists change without a reload: a new list goes first (the newest change), an undone one goes. */
+  function changeLists(change: (lists: ListTarget[]) => ListTarget[]) {
+    setTargets((current) => (current && current !== "failed" ? { ...current, lists: change(current.lists) } : current));
+  }
+
   async function add(list: ListTarget) {
     const result = await addToMyListAction({ listId: list.id, mediaItemId: item.mediaItemId, mediaType: item.mediaType });
     if ("error" in result) {
@@ -128,6 +138,31 @@ export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item:
     });
   }
 
+  /** Returns whether the list was made (the field keeps what was typed otherwise). */
+  async function create(title: string): Promise<boolean> {
+    const result = await createListWithItemAction({ title, mediaItemId: item.mediaItemId, mediaType: item.mediaType });
+    if ("error" in result) {
+      toast(result.error, { isError: true });
+      return false;
+    }
+    changeLists((lists) => [{ id: result.listId, title: result.title, itemId: result.itemId }, ...lists]);
+    setNaming(false);
+    const menu = ref.current?.closest("details");
+    if (menu) menu.open = false;
+    toast(newListNotice(item.title, result.title), {
+      action: {
+        label: "Geri al",
+        onClick: async () => {
+          const undone = await undoNewListAction(result.listId, result.itemId);
+          if ("error" in undone) toast(undone.error, { isError: true });
+          else if (undone.deleted) changeLists((lists) => lists.filter((list) => list.id !== result.listId));
+          else hold(result.listId, null);
+        },
+      },
+    });
+    return true;
+  }
+
   const shown = targets && targets !== "failed" ? targets.lists.filter((list) => list.id !== besides) : [];
   return (
     <div ref={ref} className="flex flex-col gap-0.5">
@@ -136,28 +171,43 @@ export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item:
         <p className="px-2 py-1.5 text-xs text-muted-foreground">Listelerin yükleniyor…</p>
       ) : targets === "failed" ? (
         <p className="px-2 py-1.5 text-xs text-destructive">Listelerin yüklenemedi.</p>
-      ) : shown.length === 0 ? (
-        <EmptyNote archived={targets.archived} besides={besides !== undefined} />
       ) : (
-        // Many lists scroll inside the menu instead of stretching it down the page.
-        <ul className="flex max-h-60 flex-col gap-0.5 overflow-y-auto">
-          {shown.map((list) => (
-            <li key={list.id}>
-              {list.itemId ? (
-                <Link href={`/lists/${list.id}#item-${list.itemId}`} title="Listede göster" className={row}>
-                  <Check className="size-3.5 shrink-0 text-primary" />
-                  <span className="min-w-0 flex-1 truncate">{list.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">Ekli</span>
-                </Link>
-              ) : (
-                <button type="button" onClick={() => void add(list)} className={row}>
-                  <ListPlus className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{list.title}</span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <>
+          {shown.length === 0 ? (
+            <EmptyNote archived={targets.archived} besides={besides !== undefined} />
+          ) : (
+            // Many lists scroll inside the menu instead of stretching it down the page.
+            <ul className="flex max-h-60 flex-col gap-0.5 overflow-y-auto">
+              {shown.map((list) => (
+                <li key={list.id}>
+                  {list.itemId ? (
+                    <Link href={`/lists/${list.id}#item-${list.itemId}`} title="Listede göster" className={row}>
+                      <Check className="size-3.5 shrink-0 text-primary" />
+                      <span className="min-w-0 flex-1 truncate">{list.title}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">Ekli</span>
+                    </Link>
+                  ) : (
+                    <button type="button" onClick={() => void add(list)} className={row}>
+                      <ListPlus className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{list.title}</span>
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {naming || shown.length === 0 ? (
+            <NewListField onCreate={create} autoFocus={naming} />
+          ) : (
+            // Opens the field inside the menu, so the menu stays open.
+            <div data-menu-stay>
+              <button type="button" onClick={() => setNaming(true)} className={row}>
+                <Plus className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">Yeni liste</span>
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -167,10 +217,58 @@ function EmptyNote({ archived, besides }: { archived: number; besides: boolean }
   const note = noTargetsNote(archived, besides);
   return (
     <p className="px-2 py-1.5 text-xs text-muted-foreground">
-      {note.text}{" "}
-      <Link href="/lists" className="font-medium text-foreground underline-offset-4 hover:underline">
-        {note.link}
-      </Link>
+      {note.text}
+      {note.link ? (
+        <>
+          {" "}
+          <Link href="/lists" className="font-medium text-foreground underline-offset-4 hover:underline">
+            {note.link}
+          </Link>
+        </>
+      ) : null}
     </p>
+  );
+}
+
+/**
+ * Names a new list for the item: Enter or "Oluştur" makes it. Not a `<form>`, since the menu may sit
+ * inside one; `data-menu-stay` keeps the menu open while it works.
+ */
+function NewListField({ onCreate, autoFocus }: { onCreate: (title: string) => Promise<boolean>; autoFocus: boolean }) {
+  const [title, setTitle] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function submit() {
+    const name = title.trim();
+    if (!name || pending) return;
+    setPending(true);
+    const made = await onCreate(name);
+    setPending(false);
+    if (made) setTitle("");
+  }
+
+  return (
+    <div data-menu-stay className="flex items-center gap-1.5 px-1 pt-1">
+      <Input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          void submit();
+        }}
+        // Read-only rather than disabled while it works, so the field keeps its focus.
+        readOnly={pending}
+        maxLength={80}
+        placeholder="Yeni listenin adı"
+        aria-label="Yeni listenin adı"
+        enterKeyHint="done"
+        autoFocus={autoFocus}
+        className="h-8 min-w-0 flex-1 px-2"
+      />
+      <Button type="button" size="sm" onClick={() => void submit()} disabled={pending || !title.trim()}>
+        Oluştur
+      </Button>
+    </div>
   );
 }

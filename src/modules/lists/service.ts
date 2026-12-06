@@ -101,6 +101,47 @@ export async function addListItem(
   });
 }
 
+/**
+ * "Yeni liste" in "Listeme ekle": a new list, private and unranked, holding the item. Settings stay
+ * as for any list (the owner changes them on the list's page). Returns both ids for "Geri al".
+ */
+export async function createListWithItem(
+  userId: string,
+  title: string,
+  media: MediaInput,
+): Promise<{ listId: string; itemId: string }> {
+  const item = await resolveMediaItem(media, userId); // provider calls stay outside the transaction
+  return db.transaction(async (tx) => {
+    const [list] = await tx
+      .insert(lists)
+      .values({ ownerId: userId, title, description: null, visibility: "private", isRanked: false })
+      .returning({ id: lists.id });
+    const [row] = await tx
+      .insert(listItems)
+      .values({ listId: list.id, mediaItemId: item.id, position: 0, note: null })
+      .returning({ id: listItems.id });
+    return { listId: list.id, itemId: row.id };
+  });
+}
+
+/**
+ * "Geri al" after "Yeni liste": takes the item off the list again, and deletes the list if that leaves
+ * it empty. A list the owner has filled meanwhile stays. Returns whether the list is gone.
+ */
+export async function undoNewList(userId: string, listId: string, itemId: string): Promise<{ deleted: boolean }> {
+  return db.transaction(async (tx) => {
+    await lockOwnList(tx, userId, listId);
+    await tx.delete(listItems).where(and(eq(listItems.id, itemId), eq(listItems.listId, listId)));
+    const [{ total }] = await tx.select({ total: count() }).from(listItems).where(eq(listItems.listId, listId));
+    if (total > 0) {
+      await touch(tx, listId);
+      return { deleted: false };
+    }
+    await tx.delete(lists).where(eq(lists.id, listId));
+    return { deleted: true };
+  });
+}
+
 /** Adds several picked items, each on its own; a note is kept only when a single item is added. */
 export async function addListItems(
   userId: string,

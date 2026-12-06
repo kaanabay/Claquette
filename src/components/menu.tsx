@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
  * A dropdown menu: a native `<details>` whose panel opens leftwards from its trigger, so it belongs at the
  * end of its row. It needs no state of its own; `MenuBehavior` (mounted once in the app layout) closes
  * every open menu when the viewer clicks or tabs elsewhere, presses Escape, opens another menu or picks
- * an item. Plain `<details>` (a spoiler, a settings section) are not menus and stay as they are.
+ * an item. A button that works inside the menu (opening a field in it, say) sits in a `data-menu-stay`
+ * element, so it leaves the menu open. Plain `<details>` (a spoiler, a settings section) are not menus
+ * and stay as they are.
  */
 export function Menu({
   trigger,
@@ -71,10 +73,11 @@ export function MenuBehavior() {
       if (event.key === "Escape") closeMenus(null, true);
     };
     // Picking an item (a link, a button) closes the menu; the page may stay mounted after navigating.
+    // Buttons in a `data-menu-stay` element work inside the menu and leave it open.
     const onClick = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
       const pick = event.target.closest("a[href], button");
-      if (!pick || pick.closest("summary")) return;
+      if (!pick || pick.closest("summary, [data-menu-stay]")) return;
       const menu = pick.closest<HTMLDetailsElement>(OPEN_MENU);
       if (menu) menu.open = false;
     };

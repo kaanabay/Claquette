@@ -65,13 +65,17 @@ export function addTargetsOf(rows: readonly { id: string; title: string; archive
 }
 
 /**
- * What "Listeme ekle" says when it has no list to offer, and the words of its link to "Listelerim":
- * make a first list, or take one out of the archive. `besides`: the menu is on one of the person's lists.
+ * What "Listeme ekle" says when it has no list to offer; the menu then shows its "Yeni liste" field at
+ * once. Archived lists get a link to "Listelerim", where they come out of the archive.
+ * `besides`: the menu is on one of the person's lists.
  */
-export function noTargetsNote(archived: number, besides: boolean): { text: string; link: string } {
+export function noTargetsNote(archived: number, besides: boolean): { text: string; link: string | null } {
   const text = archived > 0 ? `Arşiv dışında ${besides ? "başka " : ""}listen yok.` : besides ? "Başka listen yok." : "Henüz listen yok.";
-  return { text, link: archived > 0 ? "Listelerim" : "Liste oluştur" };
+  return { text, link: archived > 0 ? "Listelerim" : null };
 }
 
 /** The notice after "Listeme ekle": "“Dune”, “İzlenecekler” listesine eklendi." */
 export const addedToListNotice = (title: string, listTitle: string) => `“${title}”, “${listTitle}” listesine eklendi.`;
+
+/** The notice after "Yeni liste" in "Listeme ekle": "“Dune”, yeni “Bakılacaklar” listesine eklendi." */
+export const newListNotice = (title: string, listTitle: string) => `“${title}”, yeni “${listTitle}” listesine eklendi.`;

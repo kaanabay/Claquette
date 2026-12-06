@@ -71,7 +71,8 @@ Rules that keep this codebase working:
 - Wherever an item shows, the viewer can put it on one of their lists ("Listeme ekle"): `EntryCard` offers it
   itself, other item markup ends its row with `AddToListMenu` (`src/modules/lists/components/add-to-list.tsx`,
   given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out) come
-  from `/api/lists/targets` each time the menu opens; pages load nothing for it.
+  from `/api/lists/targets` each time the menu opens; pages load nothing for it. "Yeni liste" at its end makes a
+  private, unranked list holding the item (`createListWithItemAction`); its "Geri al" deletes the list if left empty.
 - A suggestion waiting for the viewer is answered on its card: `answerOf` (`src/modules/entries/answer.ts`) says
   what it asks of them, and the page passes `AnswerButtons` as the `EntryCard` footer ("Kabul et" / "Reddet"; a
   planning list's idea goes into a round there). Home and a list's item board do this; a planning list's "Öneriler"
@@ -93,7 +94,8 @@ Rules that keep this codebase working:
   sized by its content (`items-start`, `w-fit`): give free text there `wrap-anywhere`. Dropdown panels
   (`absolute right-0`) open leftwards from their trigger, so such triggers sit at the end of their row.
 - Dropdown menus are `Menu` (`src/components/menu.tsx`, a `<details data-menu>`); `MenuBehavior` in the app layout
-  closes them on a click or focus elsewhere, Escape, opening another menu, or picking an item. A plain `<details>` is
+  closes them on a click or focus elsewhere, Escape, opening another menu, or picking an item; buttons that work
+  inside the menu (opening a field) sit in a `data-menu-stay` element. A plain `<details>` is
   a disclosure (a spoiler, a settings section), not a menu.
 - Sections fold (`Fold`, `src/components/fold.tsx`): what is on now starts open, what is over or still ahead starts
   folded, and the viewer's last choice per kind of section is kept in the browser (`remember`). Long lists show their

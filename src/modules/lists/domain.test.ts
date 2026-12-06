@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedToListNotice, addTargetsOf, canViewList, describeItemCounts, isSameItemSet, noTargetsNote } from "./domain";
+import { addedToListNotice, addTargetsOf, canViewList, describeItemCounts, isSameItemSet, newListNotice, noTargetsNote } from "./domain";
 
 describe("canViewList", () => {
   it("opens public lists to everyone and private ones to their owner", () => {
@@ -81,9 +81,9 @@ describe("addTargetsOf", () => {
 });
 
 describe("noTargetsNote", () => {
-  it("asks for a first list when there is none", () => {
-    expect(noTargetsNote(0, false)).toEqual({ text: "Henüz listen yok.", link: "Liste oluştur" });
-    expect(noTargetsNote(0, true)).toEqual({ text: "Başka listen yok.", link: "Liste oluştur" });
+  it("needs no link when there is no list at all (the menu's own field makes one)", () => {
+    expect(noTargetsNote(0, false)).toEqual({ text: "Henüz listen yok.", link: null });
+    expect(noTargetsNote(0, true)).toEqual({ text: "Başka listen yok.", link: null });
   });
 
   it("points at the archive when the lists are there", () => {
@@ -95,5 +95,11 @@ describe("noTargetsNote", () => {
 describe("addedToListNotice", () => {
   it("names the item and the list", () => {
     expect(addedToListNotice("Dune", "İzlenecekler")).toBe("“Dune”, “İzlenecekler” listesine eklendi.");
+  });
+});
+
+describe("newListNotice", () => {
+  it("says the list is new", () => {
+    expect(newListNotice("Dune", "Bakılacaklar")).toBe("“Dune”, yeni “Bakılacaklar” listesine eklendi.");
   });
 });
