@@ -77,5 +77,18 @@ export function noTargetsNote(archived: number, besides: boolean): { text: strin
 /** The notice after "Listeme ekle": "“Dune”, “İzlenecekler” listesine eklendi." */
 export const addedToListNotice = (title: string, listTitle: string) => `“${title}”, “${listTitle}” listesine eklendi.`;
 
+/**
+ * The mark on "Listeme ekle" when the viewer keeps the item already, given the lists' titles (outside the
+ * archive, newest change first): "“İzlenecekler” listende", "“A” ve “B” listelerinde", "“A”, “B” ve 2 başka
+ * listende". Null when no list holds it.
+ */
+export function holdingNote(titles: readonly string[]): string | null {
+  const quoted = titles.map((title) => `“${title}”`);
+  if (quoted.length === 0) return null;
+  if (quoted.length === 1) return `${quoted[0]} listende`;
+  if (quoted.length <= 3) return `${quoted.slice(0, -1).join(", ")} ve ${quoted.at(-1)} listelerinde`;
+  return `${quoted.slice(0, 2).join(", ")} ve ${quoted.length - 2} başka listende`;
+}
+
 /** The notice after "Yeni liste" in "Listeme ekle": "“Dune”, yeni “Bakılacaklar” listesine eklendi." */
 export const newListNotice = (title: string, listTitle: string) => `“${title}”, yeni “${listTitle}” listesine eklendi.`;

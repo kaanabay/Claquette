@@ -71,6 +71,7 @@ export function ListView({
               {canAdd ? (
                 <AddToListMenu
                   item={{ mediaItemId: item.media.id, mediaType: item.media.mediaType, title: formatTitle(item.media) }}
+                  holding={item.onMyLists}
                   className="-mt-1 -mr-1"
                 />
               ) : null}

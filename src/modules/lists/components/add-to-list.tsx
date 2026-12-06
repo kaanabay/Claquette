@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ListPlus, Plus } from "lucide-react";
+import { Check, ListCheck, ListPlus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/menu";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/fields";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
 import { addToMyListAction, createListWithItemAction, removeListItemAction, undoNewListAction } from "../actions";
-import { addedToListNotice, newListNotice, noTargetsNote, type ListTarget } from "../domain";
+import { addedToListNotice, holdingNote, newListNotice, noTargetsNote, type ListTarget } from "../domain";
 
 /** The item to add: its catalog id and type, and its name for the notice. */
 export type ItemToAdd = { mediaItemId: string; mediaType: string; title: string };
@@ -33,23 +33,37 @@ const row = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hov
 
 /**
  * "Listeme ekle" in a menu of its own, at the end of its row (the panel opens leftwards): on a shared
- * list's cards, on someone else's list, and with its words (`button`) on an item's page.
+ * list's cards, on someone else's list, and with its words (`button`) on an item's page. `holding`: the
+ * viewer's lists that have the item already (titles, from the page's query); then the trigger is marked
+ * "listende" and says where on hover. The menu itself always asks afresh.
  */
-export function AddToListMenu({ item, button = false, className }: { item: ItemToAdd; button?: boolean; className?: string }) {
+export function AddToListMenu({
+  item,
+  holding = [],
+  button = false,
+  className,
+}: {
+  item: ItemToAdd;
+  holding?: readonly string[];
+  button?: boolean;
+  className?: string;
+}) {
+  const note = holdingNote(holding);
+  const Icon = note ? ListCheck : ListPlus;
   return (
     <Menu
       className={cn("shrink-0", className)}
       trigger={
         button ? (
           <>
-            <ListPlus /> Listeme ekle
+            <Icon className={note ? "text-primary" : undefined} /> {note ? "Listende" : "Listeme ekle"}
           </>
         ) : (
-          <ListPlus className="size-4" />
+          <Icon className={cn("size-4", note && "text-primary")} />
         )
       }
-      label={button ? undefined : `“${item.title}” ögesini listeme ekle`}
-      title={button ? undefined : "Listeme ekle"}
+      label={button ? undefined : `“${item.title}” ögesini listeme ekle${note ? ` (${note})` : ""}`}
+      title={note ? `${note}. Başka listene de ekleyebilirsin.` : button ? undefined : "Listeme ekle"}
       summaryClassName={
         button
           ? buttonVariants({ variant: "outline", size: "sm" })

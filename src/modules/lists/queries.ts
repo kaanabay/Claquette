@@ -178,14 +178,19 @@ export async function getListPage(viewerId: string | null, listId: string, optio
     isOwner && viewerId ? listShareTargets(viewerId) : Promise.resolve([]),
   ]);
 
-  const finishes = isOwner && viewerId ? await loadItemFinishes(viewerId, items.map((item) => item.media.id)) : new Map<string, ItemFinish>();
+  const mediaIds = items.map((item) => item.media.id);
+  const [finishes, holding] = await Promise.all([
+    isOwner && viewerId ? loadItemFinishes(viewerId, mediaIds) : new Map<string, ItemFinish>(),
+    // A signed-in visitor sees which items they keep on their own lists ("Listeme ekle").
+    !isOwner && viewerId ? loadListsHolding(viewerId, mediaIds) : new Map<string, string[]>(),
+  ]);
   const sort = options.sort ?? list.sort;
   return {
     list,
     isOwner,
     sort,
     items: sortRows(
-      items.map((item) => ({ ...item, finish: finishes.get(item.media.id) ?? null })),
+      items.map((item) => ({ ...item, finish: finishes.get(item.media.id) ?? null, onMyLists: holding.get(item.media.id) ?? [] })),
       sort,
       (item) => item,
     ),
@@ -425,6 +430,24 @@ export async function listAddTargets(userId: string, mediaItemId: string) {
     .where(eq(lists.ownerId, userId))
     .orderBy(desc(lists.updatedAt), asc(lists.title));
   return addTargetsOf(rows.map((row) => ({ id: row.id, title: row.title, archived: row.archivedAt !== null, itemId: row.itemId })));
+}
+
+/**
+ * Which of these catalog items the person keeps on their lists outside the archive, and on which (titles,
+ * newest change first): the mark on "Listeme ekle". One query for a page's items, merged here.
+ */
+export async function loadListsHolding(userId: string, mediaItemIds: readonly string[]): Promise<Map<string, string[]>> {
+  const ids = [...new Set(mediaItemIds)];
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ mediaItemId: listItems.mediaItemId, title: lists.title })
+    .from(listItems)
+    .innerJoin(lists, eq(lists.id, listItems.listId))
+    .where(and(eq(lists.ownerId, userId), isNull(lists.archivedAt), inArray(listItems.mediaItemId, ids)))
+    .orderBy(desc(lists.updatedAt), asc(lists.title));
+  const holding = new Map<string, string[]>();
+  for (const row of rows) holding.set(row.mediaItemId, [...(holding.get(row.mediaItemId) ?? []), row.title]);
+  return holding;
 }
 
 /** Items from the user's own lists, newest lists first, each media item once ("Listelerimden"). */

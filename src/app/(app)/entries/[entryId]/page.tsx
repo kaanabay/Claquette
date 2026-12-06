@@ -54,7 +54,8 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
   const data = await getEntryPage(user.id, entryId);
   if (!data) notFound();
 
-  const { entry, access, current, transitions, plan, offRound, people, tracking, mine, notes, votes, votedByMe, activity, canDelete } = data;
+  const { entry, access, current, transitions, plan, offRound, people, tracking, mine, notes, votes, votedByMe, activity, canDelete, onMyLists } =
+    data;
   const isOffRound = offRound.place === "off";
   const where = entry.roundLabel
     ? ` · ${entry.roundLabel}`
@@ -93,7 +94,12 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
               </h1>
               {nativeTitle(media) ? <p className="text-muted-foreground">{nativeTitle(media)}</p> : null}
             </div>
-            <AddToListMenu button item={{ mediaItemId: media.id, mediaType: media.mediaType, title: formatTitle(media) }} className="mt-0.5" />
+            <AddToListMenu
+              button
+              item={{ mediaItemId: media.id, mediaType: media.mediaType, title: formatTitle(media) }}
+              holding={onMyLists}
+              className="mt-0.5"
+            />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge>

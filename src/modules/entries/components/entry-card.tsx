@@ -59,7 +59,10 @@ export function EntryCard({
             {/* "Listeme ekle" ends the row: its menu opens leftwards, over the card. */}
             <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1">
               {showState ? <Badge tone={card.state.color}>{card.state.label}</Badge> : null}
-              <AddToListMenu item={{ mediaItemId: card.media.id, mediaType: card.media.mediaType, title: formatTitle(card.media) }} />
+              <AddToListMenu
+                item={{ mediaItemId: card.media.id, mediaType: card.media.mediaType, title: formatTitle(card.media) }}
+                holding={card.onMyLists}
+              />
             </div>
           </div>
           {meta ? <p className="truncate text-xs text-muted-foreground">{meta}</p> : null}

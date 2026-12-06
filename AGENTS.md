@@ -71,8 +71,10 @@ Rules that keep this codebase working:
 - Wherever an item shows, the viewer can put it on one of their lists ("Listeme ekle"): `EntryCard` offers it
   itself, other item markup ends its row with `AddToListMenu` (`src/modules/lists/components/add-to-list.tsx`,
   given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out) come
-  from `/api/lists/targets` each time the menu opens; pages load nothing for it. "Yeni liste" at its end makes a
+  from `/api/lists/targets` each time the menu opens; pages load nothing for the menu. "Yeni liste" at its end makes a
   private, unranked list holding the item (`createListWithItemAction`); its "Geri al" deletes the list if left empty.
+  The trigger is marked when the viewer's lists hold the item (`holding`): pages load it with their items in one query
+  (`loadListsHolding`; `EntryCard.onMyLists` comes with the cards), never per item.
 - A suggestion waiting for the viewer is answered on its card: `answerOf` (`src/modules/entries/answer.ts`) says
   what it asks of them, and the page passes `AnswerButtons` as the `EntryCard` footer ("Kabul et" / "Reddet"; a
   planning list's idea goes into a round there). Home and a list's item board do this; a planning list's "Öneriler"

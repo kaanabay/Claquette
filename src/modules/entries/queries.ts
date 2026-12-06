@@ -25,6 +25,7 @@ import { loadSlotOptions, planningRules, poolRulesOf, roundLabel } from "@/modul
 import { canChangeState, type StateCategory } from "@/modules/workflows/domain";
 import { getChallengeStates } from "@/modules/workflows/queries";
 import { titleColumns } from "@/modules/media/columns";
+import { loadListsHolding } from "@/modules/lists/queries";
 import { canDeleteEntry } from "./domain";
 import type { ProgressStatus } from "./labels";
 import { canTakeOffRound, placeOf, waitingPlaceOf } from "./placement";
@@ -71,6 +72,8 @@ export type EntryCard = {
   tracking: Tracking | null;
   /** The viewer is one of the people it is meant for, so they can mark it finished from the card. */
   canMark: boolean;
+  /** The viewer's lists (outside the archive) holding the catalog item: the mark on "Listeme ekle". */
+  onMyLists: string[];
 };
 
 const todayCache = () => {
@@ -135,7 +138,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
 
   const ids = rows.map((row) => row.id);
   const challengeIds = [...new Set(rows.map((row) => row.challengeId))];
-  const [progressRows, participantRows, votes] = await Promise.all([
+  const [progressRows, participantRows, votes, holding] = await Promise.all([
     db
       .select({
         entryId: entryProgress.entryId,
@@ -161,6 +164,10 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
       .from(entryVotes)
       .where(inArray(entryVotes.entryId, ids))
       .groupBy(entryVotes.entryId),
+    loadListsHolding(
+      userId,
+      rows.map((row) => row.mediaItemId),
+    ),
   ]);
 
   type Progress = { status: ProgressStatus; rating: number | null; completedAt: Date | null };
@@ -250,6 +257,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
       viewerId: userId,
       tracking,
       canMark: tracking !== null && assignees.includes(userId),
+      onMyLists: holding.get(row.mediaItemId) ?? [],
     };
   });
 }
@@ -299,7 +307,7 @@ export async function getEntryPage(userId: string, entryId: string) {
   const access = await getChallengeAccess(row.challengeId, userId);
   if (!access) return null;
 
-  const [states, participants, progressRows, noteRows, voteRows, activity] = await Promise.all([
+  const [states, participants, progressRows, noteRows, voteRows, activity, holding] = await Promise.all([
     getChallengeStates(row.challengeId),
     listParticipants(row.challengeId),
     db
@@ -329,6 +337,7 @@ export async function getEntryPage(userId: string, entryId: string) {
       .orderBy(asc(notes.createdAt)),
     db.select({ userId: entryVotes.userId }).from(entryVotes).where(eq(entryVotes.entryId, entryId)),
     listEntryActivity(access.challenge.groupId, entryId),
+    loadListsHolding(userId, [row.media.id]),
   ]);
 
   const current = states.find((state) => state.id === row.stateId)!;
@@ -464,6 +473,8 @@ export async function getEntryPage(userId: string, entryId: string) {
     votedByMe: voteRows.some((vote) => vote.userId === userId),
     activity,
     canDelete: canDeleteEntry({ actorId: userId, suggestedBy: row.suggestedById, canManage: access.canManage }),
+    /** The viewer's lists (outside the archive) holding the item: the mark on "Listeme ekle". */
+    onMyLists: holding.get(row.media.id) ?? [],
   };
 }
 

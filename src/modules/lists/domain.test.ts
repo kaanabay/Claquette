@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addedToListNotice, addTargetsOf, canViewList, describeItemCounts, isSameItemSet, newListNotice, noTargetsNote } from "./domain";
+import {
+  addedToListNotice,
+  addTargetsOf,
+  canViewList,
+  describeItemCounts,
+  holdingNote,
+  isSameItemSet,
+  newListNotice,
+  noTargetsNote,
+} from "./domain";
 
 describe("canViewList", () => {
   it("opens public lists to everyone and private ones to their owner", () => {
@@ -95,6 +104,22 @@ describe("noTargetsNote", () => {
 describe("addedToListNotice", () => {
   it("names the item and the list", () => {
     expect(addedToListNotice("Dune", "İzlenecekler")).toBe("“Dune”, “İzlenecekler” listesine eklendi.");
+  });
+});
+
+describe("holdingNote", () => {
+  it("says nothing when no list holds the item", () => {
+    expect(holdingNote([])).toBeNull();
+  });
+
+  it("names up to three lists", () => {
+    expect(holdingNote(["İzlenecekler"])).toBe("“İzlenecekler” listende");
+    expect(holdingNote(["İzlenecekler", "2026 Top 10"])).toBe("“İzlenecekler” ve “2026 Top 10” listelerinde");
+    expect(holdingNote(["A", "B", "C"])).toBe("“A”, “B” ve “C” listelerinde");
+  });
+
+  it("counts the rest beyond two", () => {
+    expect(holdingNote(["A", "B", "C", "D"])).toBe("“A”, “B” ve 2 başka listende");
   });
 });
 
