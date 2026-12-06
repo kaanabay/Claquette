@@ -1,5 +1,6 @@
 import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { FilterEmpty, FilteredCount, ItemFilterBar, ItemFilterProvider } from "@/components/item-filter";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -34,7 +35,14 @@ async function Diary() {
           İzlediğin, okuduğun, dinlediğin her şey, günüyle. Bir listede olması gerekmez; yeniden izlediğin de ayrı bir kayıt olur. Listelerinde “İzledim”
           dediklerin ve ortak listelerde bitirdiklerin de burada.
         </p>
-        {thisYear > 0 ? <p className="mt-2 text-sm">{`${year} yılında ${thisYear} kayıt`}</p> : null}
+        {thisYear > 0 ? (
+          <p className="mt-2 text-sm">
+            {`${year} yılında ${thisYear} kayıt · `}
+            <Link href={`/people/${user.id}/year/${year}`} className="font-medium text-primary underline-offset-4 hover:underline">
+              {`${year} özetin`}
+            </Link>
+          </p>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">

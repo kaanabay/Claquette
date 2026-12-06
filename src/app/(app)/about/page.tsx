@@ -136,9 +136,11 @@ export default function AboutPage() {
             kapalıdır. Gizli listeleri yalnızca sahibi görür.
           </li>
           <li>
-            <span className="text-foreground">Bitirdiklerin:</span> ortak listelerde bitirdiklerin ve kişisel listelerinde “İzledim”
-            dediklerin profilinde toplanır. Herkese açık bir listede işaretlediklerini ortak gruplarındaki kişiler de görür; gizli
-            bir listede işaretlediklerin yalnız sana görünür (site yöneticisi dahil).
+            <span className="text-foreground">Bitirdiklerin ve günlüğün:</span> ortak listelerde bitirdiklerin, kişisel listelerinde
+            “İzledim” dediklerin ve günlüğüne eklediklerin profilinde ve yıl özetinde toplanır. Ortak gruplarındaki kişiler, herkese
+            açık bir listede işaretlediklerini ve günlüğünde “Yalnız ben göreyim” demediğin listesiz kayıtları görür; gizli bir
+            listede işaretlediklerin ve “Yalnız ben göreyim” dediklerin yalnız sana görünür (site yöneticisi dahil). Yıl özetinin
+            görseli bu uygulamanın sunucusunda çizilir ve yalnız indirene verilir.
           </li>
           <li>
             <span className="text-foreground">Site yöneticisi:</span> uygulamayı işleten kişi, bakım ve destek için bütün grupları ve

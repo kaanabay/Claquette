@@ -1,0 +1,177 @@
+import { CalendarDays, Download, Info } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { BackLink, PageSkeleton } from "@/components/page-skeleton";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, SectionTitle } from "@/components/ui/misc";
+import { getCurrentUser, requireUser } from "@/modules/auth/session";
+import { todayIn } from "@/modules/challenges/domain/cadence";
+import { MonthChart, StatTile, TypeBars, YearItem } from "@/modules/diary/components/year-review";
+import { monthName, parseYear, summaryLine } from "@/modules/diary/year";
+import { formatRating } from "@/modules/entries/labels";
+import { getProfileName, getYearInReview } from "@/modules/people/queries";
+
+type Props = PageProps<"/people/[userId]/year/[year]">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { userId, year } = await params;
+  const user = await getCurrentUser();
+  const name = user ? await getProfileName(user.id, userId) : null;
+  return { title: name ? `${name} · ${year} özeti` : `${year} özeti` };
+}
+
+export default function YearPage({ params }: Props) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <YearInReview params={params} />
+    </Suspense>
+  );
+}
+
+async function YearInReview({ params }: Pick<Props, "params">) {
+  const { userId, year: raw } = await params;
+  const user = await requireUser();
+  const thisYear = todayIn("Europe/Istanbul").slice(0, 4);
+  const year = parseYear(raw, thisYear);
+  if (!year) notFound();
+  const data = await getYearInReview(user.id, userId, year);
+  // Someone whose profile is closed to the viewer looks exactly like nobody.
+  if (!data) notFound();
+  const { person, isSelf, summary, years, holding } = data;
+  const base = `/people/${person.id}/year`;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <BackLink href={`/people/${person.id}`}>{isSelf ? "Profilin" : person.name}</BackLink>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{isSelf ? `${year} özetin` : `${person.name}: ${year} özeti`}</h1>
+        {summary ? <p className="text-muted-foreground">{summaryLine(summary)}</p> : null}
+        {year === thisYear ? <p className="text-sm text-muted-foreground">Yıl sürüyor; sayılar bugüne kadar.</p> : null}
+        {years.length > 1 ? (
+          <nav aria-label="Yıllar" className="flex flex-wrap gap-2 text-sm">
+            {years.map((other) => (
+              <Link
+                key={other}
+                href={`${base}/${other}`}
+                aria-current={other === year ? "page" : undefined}
+                className="rounded-md border px-2.5 py-1 hover:bg-muted aria-[current=page]:border-primary aria-[current=page]:bg-primary/15 aria-[current=page]:font-medium"
+              >
+                {other}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+      </header>
+
+      {!summary ? (
+        <EmptyState icon={<CalendarDays />} title={`${year} yılından kayıt yok`}>
+          {isSelf ? (
+            <>
+              Bitirdiklerin günlüğüne gün gün yazılır; yıl özeti onlardan çıkar.{" "}
+              <Link href="/diary" className="font-medium text-primary underline-offset-4 hover:underline">
+                Günlüğüne git
+              </Link>
+            </>
+          ) : (
+            "Bu yıldan görünen bir kaydı yok."
+          )}
+        </EmptyState>
+      ) : (
+        <>
+          {isSelf ? (
+            <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+              Gruplarındaki kişiler bu sayfada yalnız profilinde gördüklerini görür: gizli listelerinde işaretlediklerin ve “Yalnız ben göreyim”
+              dediklerin onlara sayılmaz. İndirdiğin görsel ise bu sayfadaki sayıları taşır.
+            </p>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatTile label="Kayıt" value={String(summary.watches)} detail="bir öge bir günde bir kez" />
+            <StatTile label="Farklı öge" value={String(summary.items)} />
+            <StatTile label="Yeniden" value={String(summary.rewatches)} detail="daha önce bitirilmiş" />
+            <StatTile
+              label="Ortalama puan"
+              value={summary.averageRating !== null ? formatRating(summary.averageRating) : "–"}
+              detail={summary.ratingCount > 0 ? `${summary.ratingCount} puan` : "puan yok"}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Aylara göre</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <MonthChart months={summary.months} busiest={summary.busiestMonth?.index ?? null} />
+                {summary.busiestMonth ? (
+                  <p className="text-sm text-muted-foreground">
+                    {`En yoğun ay: ${monthName(summary.busiestMonth.index)} (${summary.busiestMonth.count} kayıt)`}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Türlere göre</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <TypeBars types={summary.types} />
+              </CardContent>
+            </Card>
+          </div>
+
+          {summary.topRated.length > 0 ? (
+            <section>
+              <SectionTitle>En yüksek puanlar</SectionTitle>
+              <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {summary.topRated.map((row) => (
+                  <li key={row.key}>
+                    <YearItem row={row} holding={holding[row.media.id] ?? []} />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {summary.topCreators.length > 0 ? (
+            <section>
+              <SectionTitle>{isSelf ? "En çok bitirdiğin isimler" : "En çok bitirdiği isimler"}</SectionTitle>
+              <ol className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
+                {summary.topCreators.map((creator) => (
+                  <li key={creator.name} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                    <span className="min-w-0 font-medium">{creator.name}</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{`${creator.count} öge`}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          <section>
+            <SectionTitle>{summary.watches > 1 ? "Yılın ilki ve sonuncusu" : "Yılın ilki"}</SectionTitle>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <YearItem row={summary.first} holding={holding[summary.first.media.id] ?? []}>
+                <span>İlk kayıt</span>
+              </YearItem>
+              {summary.watches > 1 ? (
+                <YearItem row={summary.last} holding={holding[summary.last.media.id] ?? []}>
+                  <span>{year === thisYear ? "Şimdilik son kayıt" : "Son kayıt"}</span>
+                </YearItem>
+              ) : null}
+            </div>
+          </section>
+
+          <div>
+            <a href={`${base}/${year}/image`} download className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Download /> Görsel olarak indir
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

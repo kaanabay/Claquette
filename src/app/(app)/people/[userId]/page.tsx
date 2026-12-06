@@ -53,6 +53,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
   ]
     .filter(Boolean)
     .join(" · ");
+  const hasYear = diary.some((row) => row.day.startsWith(`${stats.year}-`));
 
   return (
     <div className="flex flex-col gap-8">
@@ -91,7 +92,17 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
         </p>
       ) : null}
 
-      {statLine ? <p className="text-sm">{statLine}</p> : null}
+      {statLine || hasYear ? (
+        <p className="text-sm">
+          {statLine}
+          {statLine && hasYear ? " · " : null}
+          {hasYear ? (
+            <Link href={`/people/${person.id}/year/${stats.year}`} className="font-medium text-primary underline-offset-4 hover:underline">
+              {isSelf ? `${stats.year} özetin` : `${stats.year} özeti`}
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-8">

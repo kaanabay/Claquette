@@ -115,7 +115,8 @@ Rules that keep this codebase working:
   "finished" reads both (`itemFinish`, `loadFinishedShelf`, `loadDiary`, `src/modules/lists/finishes.ts`). Others see
   a diary row only if its list is public now, or it has no list and isn't kept private (`entryIsVisible`).
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
-  (`remove_when_finished`) but never acts on its own.
+  (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)
+  sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).
 - Dialogs are `Modal` (`src/components/ui/modal.tsx`, a native modal `<dialog>`); it closes itself when its route
   is hidden, or the page behind would stay inert.
 - Board notes (`board_notes`) are free text for people; the engine never reads them. Edits carry the version

@@ -20,6 +20,7 @@ import { describeActivity } from "@/modules/activity/describe";
 import { isSiteAdmin } from "@/modules/admin/access";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { loadDiary } from "@/modules/diary/queries";
+import { yearsOf, yearSummary } from "@/modules/diary/year";
 import { listMyLists, loadFinishedShelf, loadListsHolding, type FinishedRow } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
@@ -127,6 +128,26 @@ async function profileAccess(viewerId: string, personId: string) {
   if (!canViewProfile({ viewerId, personId, sharedGroups: shared.length, viewerIsSiteAdmin: siteAdmin })) return null;
   return { person, shared, siteAdmin, visibleGroupIds: [...visible] };
 }
+
+/**
+ * Someone's year in the diary ("2026 özeti") as the viewer may see it: the same rows their profile shows
+ * the viewer, summed up. Null when the profile is closed to the viewer (it looks missing).
+ */
+export async function getYearInReview(viewerId: string, personId: string, year: string) {
+  const access = await profileAccess(viewerId, personId);
+  if (!access) return null;
+  const isSelf = viewerId === personId;
+  const rows = await loadDiary(personId, { groupIds: access.siteAdmin ? "all" : access.visibleGroupIds, viewerIsOwner: isSelf });
+  const summary = yearSummary(rows, year);
+  const shown = summary ? [...summary.topRated, summary.first, summary.last] : [];
+  const holding = await loadListsHolding(
+    viewerId,
+    shown.map((row) => row.media.id),
+  );
+  return { person: access.person, isSelf, summary, years: yearsOf(rows), holding: Object.fromEntries(holding) };
+}
+
+export type YearInReview = NonNullable<Awaited<ReturnType<typeof getYearInReview>>>;
 
 /** A finished item on a profile: where it leads, where it was finished, how the page finds it. */
 export type ProfileFinish = FinishedRow & { href: string | null; where: string | null; filterKey: FilterKey };

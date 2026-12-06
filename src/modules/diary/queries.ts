@@ -10,6 +10,7 @@ import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
 import { listMediaTypes } from "@/modules/media/service";
 import { entryIsVisible } from "./domain";
+import { watchesIn } from "./year";
 
 const diaryMedia = {
   id: mediaItems.id,
@@ -151,5 +152,6 @@ export async function getDiaryPage(userId: string) {
     ),
   ]);
   const year = todayIn("Europe/Istanbul").slice(0, 4);
-  return { rows, mediaTypes, picks, holding: Object.fromEntries(holding), year, thisYear: rows.filter((row) => row.day.startsWith(year)).length };
+  // Counted as the year's summary counts (one item on one day once).
+  return { rows, mediaTypes, picks, holding: Object.fromEntries(holding), year, thisYear: watchesIn(rows, year).length };
 }
