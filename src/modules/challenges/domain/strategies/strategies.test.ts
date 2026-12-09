@@ -3,11 +3,15 @@ import {
   configFieldName,
   defaultConfig,
   getStrategy,
+  isRoundless,
   parseStoredConfig,
+  ROUND_STRATEGIES,
+  ROUNDLESS_KEYS,
   pickFromPool,
   readConfigFromForm,
   type SuggestionContext,
 } from ".";
+import { boxStrategy } from "./box";
 import { jointStrategy } from "./joint";
 import { openStrategy } from "./open";
 import { poolStrategy } from "./pool";
@@ -169,6 +173,27 @@ describe("joint strategy", () => {
     expect(poolStrategy.planning).toBeUndefined();
   });
 
+});
+
+describe("box strategy", () => {
+  it("lets anyone suggest to any one other person, in no round, waiting for an answer", () => {
+    const options = boxStrategy.suggestionOptions(context({ config: {}, round: null }));
+    expect(options).toEqual({ allowed: true, placement: "direct", targets: ["b", "c"], remaining: null, initialCategory: "pending" });
+  });
+
+  it("needs someone else to suggest to", () => {
+    const options = boxStrategy.suggestionOptions(context({ config: {}, round: null, participants: people("a") }));
+    expect(options).toEqual({ allowed: false, reason: "Öneri yapabileceğin başka katılımcı yok." });
+  });
+
+  it("is the only list without rounds, and no rule to pick for a list with them", () => {
+    expect(boxStrategy.planRound({ config: {}, roundIndex: 0, participants: people("a", "b") })).toEqual([]);
+    expect(isRoundless("box")).toBe(true);
+    expect(isRoundless("open")).toBe(false);
+    expect(isRoundless("unknown")).toBe(false);
+    expect(ROUNDLESS_KEYS).toEqual(["box"]);
+    expect(ROUND_STRATEGIES.map((strategy) => strategy.key)).not.toContain("box");
+  });
 });
 
 describe("config handling", () => {

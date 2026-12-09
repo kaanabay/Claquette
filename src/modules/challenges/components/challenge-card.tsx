@@ -1,4 +1,4 @@
-import { CalendarDays, Play } from "lucide-react";
+import { CalendarDays, Inbox, Play } from "lucide-react";
 import Link from "next/link";
 import { FilterItem } from "@/components/item-filter";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +33,12 @@ export function ChallengeCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 font-semibold leading-snug">
-              <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden /> {summary.title}
+              {summary.cadenceLabel === null ? (
+                <Inbox className="size-4 shrink-0 text-primary" aria-hidden />
+              ) : (
+                <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden />
+              )}{" "}
+              {summary.title}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>
           </div>

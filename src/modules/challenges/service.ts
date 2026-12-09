@@ -1,15 +1,15 @@
 import "server-only";
 import { and, eq, inArray, max } from "drizzle-orm";
 import { db } from "@/db";
-import { challengeParticipants, challenges, entries, groupMembers, mediaTypes, workflows } from "@/db/schema";
+import { challengeParticipants, challenges, entries, groupMembers, groups, mediaTypes, workflows } from "@/db/schema";
 import { AppError } from "@/lib/action-state";
 import { logActivity } from "@/modules/activity/service";
 import { settleEntries } from "@/modules/entries/settle";
 import { requireMembership } from "@/modules/groups/service";
 import { getDefaultWorkflowId } from "@/modules/workflows/queries";
 import { requireChallengeAccess } from "./context";
-import type { CadenceUnit } from "./domain/cadence";
-import { getStrategy, parseStoredConfig } from "./domain/strategies";
+import { todayIn, type CadenceUnit } from "./domain/cadence";
+import { getStrategy, isRoundless, parseStoredConfig } from "./domain/strategies";
 import { drawForRound, selectIntoRound } from "./pool";
 import { getCurrentRound, replanUpcomingRounds, startNextTurn } from "./rounds";
 
@@ -20,7 +20,8 @@ export type CreateChallengeInput = {
   mediaTypes: string[];
   cadenceUnit: CadenceUnit;
   cadenceInterval: number;
-  startsOn: string;
+  /** Lists with rounds only: a list without rounds starts on the day it is made and has no timing. */
+  startsOn: string | null;
   endsOn: string | null;
   strategy: string;
   strategyConfig: Record<string, unknown>;
@@ -42,6 +43,14 @@ export async function createChallenge(userId: string, input: CreateChallengeInpu
   await requireMembership(input.groupId, userId);
   const strategy = getStrategy(input.strategy);
   const strategyConfig = strategy.configSchema.parse(input.strategyConfig);
+  // A list without rounds ("Öneri kutusu") has no timing of its own: it starts today and never ends.
+  let timing = { cadenceUnit: input.cadenceUnit, cadenceInterval: input.cadenceInterval, startsOn: input.startsOn, endsOn: input.endsOn };
+  if (strategy.roundless) {
+    const [group] = await db.select({ timezone: groups.timezone }).from(groups).where(eq(groups.id, input.groupId)).limit(1);
+    timing = { cadenceUnit: "none", cadenceInterval: 1, startsOn: todayIn(group.timezone), endsOn: null };
+  }
+  const startsOn = timing.startsOn;
+  if (!startsOn) throw new AppError("Geçerli bir başlangıç tarihi seç.");
 
   const members = await db
     .select({ userId: groupMembers.userId })
@@ -50,7 +59,7 @@ export async function createChallenge(userId: string, input: CreateChallengeInpu
   const memberIds = new Set(members.map((member) => member.userId));
   let participantIds = [...new Set(input.participantIds)].filter((id) => memberIds.has(id));
   if (participantIds.length === 0) throw new AppError("En az bir katılımcı seç.");
-  if (input.shuffle) participantIds = shuffled(participantIds);
+  if (input.shuffle && !strategy.roundless) participantIds = shuffled(participantIds);
 
   const knownTypes = input.mediaTypes.length
     ? await db.select({ slug: mediaTypes.slug }).from(mediaTypes).where(inArray(mediaTypes.slug, input.mediaTypes))
@@ -77,10 +86,10 @@ export async function createChallenge(userId: string, input: CreateChallengeInpu
         title: input.title,
         description: input.description,
         mediaTypes: knownTypes.map((type) => type.slug),
-        cadenceUnit: input.cadenceUnit,
-        cadenceInterval: input.cadenceUnit === "none" ? 1 : input.cadenceInterval,
-        startsOn: input.startsOn,
-        endsOn: input.endsOn,
+        cadenceUnit: timing.cadenceUnit,
+        cadenceInterval: timing.cadenceUnit === "none" ? 1 : timing.cadenceInterval,
+        startsOn,
+        endsOn: timing.endsOn,
         strategy: strategy.key,
         strategyConfig,
         workflowId,
@@ -162,6 +171,7 @@ export async function setChallengeStatus(
 export async function advanceTurn(userId: string, challengeId: string): Promise<void> {
   const { challenge, isParticipant, canManage } = await requireChallengeAccess(challengeId, userId);
   if (!isParticipant && !canManage) throw new AppError("Turu yalnızca katılımcılar ilerletebilir.");
+  if (isRoundless(challenge.strategy)) throw new AppError("Öneri kutusunda tur yok.");
   if (challenge.cadenceUnit !== "none") throw new AppError("Bu listede turlar takvime göre kendiliğinden ilerler.");
   if (challenge.status !== "active") throw new AppError("Liste aktif değil.");
   await startNextTurn(challenge, userId);

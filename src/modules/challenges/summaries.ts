@@ -6,7 +6,7 @@ import { titleColumns } from "@/modules/media/columns";
 import type { ProgressStatus } from "@/modules/entries/labels";
 import { describeCadence, isTimeBased, periodAt, todayIn } from "./domain/cadence";
 import { currentRoundIndex, formatPeriodLabel, lastRoundIndex } from "./domain/plan";
-import { findStrategy, parseStoredConfig } from "./domain/strategies";
+import { BOX_LABEL, findStrategy, isRoundless, parseStoredConfig } from "./domain/strategies";
 import { cadenceOf, type RoundsChallenge } from "./rounds";
 import { daysLeft, describeTimeline } from "./timeline";
 
@@ -36,7 +36,8 @@ export type SharedListSummary = {
   groupName: string;
   status: SummaryInput["status"];
   mediaTypes: string[];
-  cadenceLabel: string;
+  /** Null for a box ("Öneri kutusu"), which has no rounds: its `strategyLabel` says so. */
+  cadenceLabel: string | null;
   strategyLabel: string | null;
   isPlanning: boolean;
   participantCount: number;
@@ -129,6 +130,7 @@ export async function loadSharedListSummaries(userId: string, list: readonly Sum
   return list.map((challenge, i) => {
     const plan = plans[i];
     const strategy = findStrategy(challenge.strategy);
+    const box = isRoundless(challenge.strategy);
     const participants = participantRows.filter((row) => row.challengeId === challenge.id);
     return {
       id: challenge.id,
@@ -138,8 +140,8 @@ export async function loadSharedListSummaries(userId: string, list: readonly Sum
       groupName: challenge.groupName,
       status: challenge.status,
       mediaTypes: challenge.mediaTypes,
-      cadenceLabel: describeCadence(cadenceOf(challenge)),
-      strategyLabel: strategy?.label ?? null,
+      cadenceLabel: box ? null : describeCadence(cadenceOf(challenge)),
+      strategyLabel: box ? BOX_LABEL : (strategy?.label ?? null),
       isPlanning: plan.isPlanning,
       participantCount: participants.length,
       isParticipant: participants.some((row) => row.userId === userId),
@@ -159,7 +161,11 @@ function planCard(challenge: SummaryInput, own: RoundRow[]) {
   const cadence = cadenceOf(challenge);
   const byIndex = new Map(own.map((row) => [row.index, row]));
   const latestStarted = own.filter((row) => row.startsOn <= today).sort((a, b) => b.index - a.index)[0] ?? null;
-  const timeline = describeTimeline({ ...challenge, latestRound: latestStarted }, today);
+  // A box has no rounds and never ends: suggestions are open while it is active.
+  const timeline =
+    isRoundless(challenge.strategy) && challenge.status === "active"
+      ? "Tur yok · öneriler her zaman açık"
+      : describeTimeline({ ...challenge, latestRound: latestStarted }, today);
 
   let current: { roundId: string | null; label: string; daysLeft: string | null } | null = null;
   const upcoming: { roundId: string | null; label: string }[] = [];

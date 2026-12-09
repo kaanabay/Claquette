@@ -10,6 +10,7 @@ import { requireUser } from "@/modules/auth/session";
 import { Board } from "@/modules/boards/components/board";
 import { listBoardNotes } from "@/modules/boards/queries";
 import { AddPanel } from "@/modules/challenges/components/add-panel";
+import { BoxBoard } from "@/modules/challenges/components/box-board";
 import { ChallengeHeader } from "@/modules/challenges/components/challenge-header";
 import { EntryBoard } from "@/modules/challenges/components/entry-board";
 import { OffRoundPanel } from "@/modules/challenges/components/off-round-panel";
@@ -81,7 +82,9 @@ async function Challenge({ params, searchParams }: Pick<PageProps<"/challenges/[
       ) : null}
       <ItemFilterProvider>
         <ItemFilterBar items={data.filterKeys} types={typeCounts} />
-        {data.plan ? (
+        {data.box ? (
+          <BoxBoard data={data} />
+        ) : data.plan ? (
           <>
             <PlanPanel data={data} />
             <SuggestionsPanel data={data} />

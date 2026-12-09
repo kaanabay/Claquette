@@ -3,18 +3,37 @@
 // The viewer's own actions never notify them.
 
 import { describeActivity } from "@/modules/activity/describe";
+import { isRoundless } from "@/modules/challenges/domain/strategies";
 
 // Housekeeping that would only be noise: settings, steps of a workflow, roles.
 const QUIET = new Set(["group.created", "group.updated", "challenge.updated", "member.role_changed", "workflow.created"]);
 
+/** The item an activity is about, for who hears of it (see isNotifiable). */
+export type NotifiedEntry = { box: boolean; suggestedBy: string | null; suggestedFor: string | null };
+
+/** An activity row's item as isNotifiable reads it; null when it is about no (remaining) item. */
+export function notifiedEntry(row: {
+  entryId: string | null;
+  strategy: string | null;
+  suggestedBy: string | null;
+  suggestedFor: string | null;
+}): NotifiedEntry | null {
+  if (!row.entryId) return null;
+  return { box: row.strategy !== null && isRoundless(row.strategy), suggestedBy: row.suggestedBy, suggestedFor: row.suggestedFor };
+}
+
 /**
  * Whether an activity is worth a notification to `viewerId`. Personal progress counts when someone
  * finished, gave up or passed on something, or rated it; "Sırada" and "İzliyorum" would only be
- * chatter. What the app did because of the viewer's own change (`data.by`) is no news to them.
+ * chatter. What the app did because of the viewer's own change (`data.by`) is no news to them. In a
+ * box (no rounds) a suggestion is between two people, so only they hear of it (`entry`, or the
+ * activity's own `data.audience` once the item is gone).
  */
-export function isNotifiable(type: string, data: Record<string, unknown>, viewerId?: string): boolean {
+export function isNotifiable(type: string, data: Record<string, unknown>, viewerId?: string, entry?: NotifiedEntry | null): boolean {
   if (QUIET.has(type)) return false;
   if (viewerId && data.by === viewerId) return false;
+  if (viewerId && Array.isArray(data.audience) && !data.audience.includes(viewerId)) return false;
+  if (viewerId && entry?.box && viewerId !== entry.suggestedBy && viewerId !== entry.suggestedFor) return false;
   if (type === "progress.updated") {
     if (data.status === "completed" || data.status === "dropped" || data.status === "skipped") return true;
     return !data.status && typeof data.rating === "number";

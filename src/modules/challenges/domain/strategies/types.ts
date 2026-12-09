@@ -36,9 +36,10 @@ export type SuggestionOptions =
       allowed: true;
       /**
        * "round": joins the current round; "pool": waits in the shared pool; "plan": the person
-       * chooses between putting it into any round (see `planning`) and leaving it as a suggestion.
+       * chooses between putting it into any round (see `planning`) and leaving it as a suggestion;
+       * "direct": to one person, in no round (a list without rounds).
        */
-      placement: "round" | "pool" | "plan";
+      placement: "round" | "pool" | "plan" | "direct";
       /** Allowed recipients; null = the whole group. */
       targets: (string | null)[];
       /** Suggestions left in this scope; null = unlimited. */
@@ -83,6 +84,11 @@ export interface ChallengeStrategy<C extends Record<string, unknown>> {
   readonly summary: string;
   readonly configSchema: z.ZodType<C>;
   readonly configFields: readonly ConfigField[];
+  /**
+   * A list with no rounds at all ("Öneri kutusu"): no round is ever created, so nothing about time,
+   * turns, the pool or "Tur dışı" applies. It can't become a list with rounds, nor the other way round.
+   */
+  readonly roundless?: boolean;
   /** Assignments stored when a round starts. */
   planRound(ctx: PlanRoundContext<C>): AssignmentPlan[];
   /**

@@ -10,7 +10,7 @@ import { logActivity } from "@/modules/activity/service";
 import { requireChallengeAccess } from "@/modules/challenges/context";
 import { canAddAs, startingCategory } from "@/modules/challenges/domain/additions";
 import { canAcceptSuggestion, isPlanStateChangeAllowed } from "@/modules/challenges/domain/plan";
-import { getStrategy, parseStoredConfig } from "@/modules/challenges/domain/strategies";
+import { getStrategy, isRoundless, parseStoredConfig } from "@/modules/challenges/domain/strategies";
 import {
   assertRoomInRound,
   lockSlot,
@@ -123,16 +123,26 @@ export type SuggestInput = {
 const acceptsType = (challenge: { mediaTypes: string[] }, mediaType: string) =>
   challenge.mediaTypes.length === 0 || challenge.mediaTypes.includes(mediaType);
 
-/** One addition per list at a time, so two people can't add the same item at once. */
-async function lockForAddition(tx: Transaction, challengeId: string, media: ResolvedMedia): Promise<void> {
+/**
+ * One addition per list at a time, so two people can't add the same item at once. A list holds an item
+ * once; a box (no rounds) once per person it is suggested to (`recipientId`).
+ */
+async function lockForAddition(tx: Transaction, challengeId: string, media: ResolvedMedia, recipientId?: string | null): Promise<void> {
   await tx.select({ id: challenges.id }).from(challenges).where(eq(challenges.id, challengeId)).for("update");
   const [duplicate] = await tx
     .select({ id: entries.id })
     .from(entries)
     .innerJoin(workflowStates, eq(workflowStates.id, entries.stateId))
-    .where(and(eq(entries.challengeId, challengeId), eq(entries.mediaItemId, media.id), ne(workflowStates.category, "dropped")))
+    .where(
+      and(
+        eq(entries.challengeId, challengeId),
+        eq(entries.mediaItemId, media.id),
+        ne(workflowStates.category, "dropped"),
+        recipientId ? eq(entries.suggestedFor, recipientId) : undefined,
+      ),
+    )
     .limit(1);
-  if (duplicate) throw new AppError(`“${formatTitle(media)}” zaten bu listede.`);
+  if (duplicate) throw new AppError(recipientId ? `“${formatTitle(media)}” bu kişiye zaten önerilmiş.` : `“${formatTitle(media)}” zaten bu listede.`);
 }
 
 /**
@@ -158,6 +168,12 @@ export async function suggestEntry(userId: string, input: SuggestInput): Promise
     isAdmin,
   });
   if (!may.ok) throw new AppError(may.reason);
+  // A box (no rounds): a suggestion to one person, nothing about rounds or "Tur dışı".
+  const box = isRoundless(challenge.strategy);
+  if (box && (input.offRound || input.plan || (input.roundIndex !== null && input.roundIndex !== undefined))) {
+    throw new AppError("Öneri kutusunda tur yok.");
+  }
+  if (box && onBehalf) throw new AppError("Öneri kutusunda herkes kendi önerisini yapar.");
   if (input.offRound) return addOffRound(userId, creditedId, challenge, input);
 
   const rules = planningRules(challenge);
@@ -184,7 +200,7 @@ export async function suggestEntry(userId: string, input: SuggestInput): Promise
   const states = await getChallengeStates(challenge.id);
 
   return db.transaction(async (tx) => {
-    await lockForAddition(tx, challenge.id, media);
+    await lockForAddition(tx, challenge.id, media, box ? input.recipientId : undefined);
 
     // The round it goes into: a planned one, or the target (created first when it is still ahead).
     // The rule is asked again under the lock, so two additions can't both take the last place.
@@ -380,13 +396,15 @@ export async function deleteEntry(userId: string, entryId: string): Promise<stri
   }
   await db.transaction(async (tx) => {
     await tx.delete(entries).where(eq(entries.id, entry.id));
-    // The entry's own history goes with it (cascade), so this event isn't tied to the entry.
+    // The entry's own history goes with it (cascade), so this event isn't tied to the entry. In a box
+    // it concerns only the two people the suggestion was between (`audience`, see isNotifiable).
+    const audience = isRoundless(challenge.strategy) ? [entry.suggestedBy, entry.suggestedFor].filter((id) => id !== null) : null;
     await logActivity(tx, {
       groupId: challenge.groupId,
       challengeId: challenge.id,
       actorId: userId,
       type: "entry.deleted",
-      data: { title: entry.title },
+      data: audience ? { title: entry.title, audience } : { title: entry.title },
     });
   });
   return challenge.id;
@@ -495,6 +513,7 @@ export async function changeEntryState(userId: string, entryId: string, stateId:
     targetCategory: target.category,
     isParticipant,
     isGroupAdmin: isAdmin,
+    between: isRoundless(challenge.strategy),
   });
   if (!allowed) throw new AppError("Bu ögenin durumunu değiştirme yetkin yok.");
   if (planningRules(challenge) && !isPlanStateChangeAllowed({ inRound: entry.roundId !== null, targetCategory: target.category })) {
@@ -503,6 +522,15 @@ export async function changeEntryState(userId: string, entryId: string, stateId:
     );
   }
 
+  // The person a suggestion was put to answers it: the bell says "accepted" / "rejected" to the suggester.
+  const answer =
+    entry.category === "pending" && entry.suggestedFor === userId
+      ? target.category === "active"
+        ? "accept"
+        : target.category === "dropped"
+          ? "reject"
+          : null
+      : null;
   await db.transaction(async (tx) => {
     await tx.update(entries).set({ stateId: target.id, stateChangedAt: new Date() }).where(eq(entries.id, entry.id));
     await logActivity(tx, {
@@ -511,7 +539,7 @@ export async function changeEntryState(userId: string, entryId: string, stateId:
       entryId: entry.id,
       actorId: userId,
       type: "entry.state_changed",
-      data: { title: entry.title, from: entry.stateLabel, to: target.label },
+      data: answer ? { title: entry.title, from: entry.stateLabel, to: target.label, answer } : { title: entry.title, from: entry.stateLabel, to: target.label },
     });
   });
   return entry.stateId;
@@ -655,6 +683,7 @@ async function roundLabelOf(challenge: Parameters<typeof roundLabel>[0], roundId
  */
 export async function takeOffRound(userId: string, entryId: string): Promise<Placement> {
   const { entry, challenge, isParticipant, isAdmin } = await loadEntryContext(entryId, userId);
+  if (isRoundless(challenge.strategy)) throw new AppError("Öneri kutusunda tur yok.");
   if (challenge.status !== "active") throw new AppError("Liste şu an aktif değil.");
   const place = placeOf(entry);
   if (place === "off") throw new AppError("Öge zaten tur dışında.");
@@ -697,6 +726,7 @@ export async function takeOffRound(userId: string, entryId: string): Promise<Pla
  */
 export async function returnFromOffRound(userId: string, entryId: string, to?: Placement): Promise<void> {
   const { entry, challenge, isParticipant, isAdmin } = await loadEntryContext(entryId, userId);
+  if (isRoundless(challenge.strategy)) throw new AppError("Öneri kutusunda tur yok.");
   if (challenge.status !== "active") throw new AppError("Liste şu an aktif değil.");
   if (placeOf(entry) !== "off") throw new AppError("Öge tur dışında değil.");
   if (!isParticipant && !isAdmin && entry.suggestedBy !== userId) throw new AppError("Bu ögeyi geri alma yetkin yok.");
@@ -792,7 +822,8 @@ export async function deleteNote(userId: string, noteId: string): Promise<void> 
 }
 
 export async function toggleVote(userId: string, entryId: string): Promise<void> {
-  const { entry, isParticipant } = await loadEntryContext(entryId, userId);
+  const { entry, challenge, isParticipant } = await loadEntryContext(entryId, userId);
+  if (isRoundless(challenge.strategy)) throw new AppError("Öneri kutusunda oylama yok.");
   if (!isParticipant) throw new AppError("Oy vermek için listeye katılmalısın.");
   if (entry.roundId !== null || entry.category !== "pending") throw new AppError("Bu öge artık oylamada değil.");
 

@@ -533,6 +533,8 @@ function ItemMenu({
           item={{ mediaItemId: item.media.id, mediaType: item.media.mediaType, title: formatTitle(item.media) }}
           besides={listId}
           heading="Başka listeme ekle"
+          // "Ortak listeye öner" above already offers the boxes.
+          boxes={false}
         />
         {external.length > 0 || watchable ? <hr className="my-1" /> : null}
         {watchable ? (

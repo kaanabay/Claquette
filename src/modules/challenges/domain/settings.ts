@@ -7,7 +7,7 @@
 import { formatDate } from "@/lib/dates";
 import { isTimeBased, type CadenceUnit } from "./cadence";
 import { lastRoundIndex } from "./plan";
-import type { AnyStrategy, ChangeLevel, RoundFill } from "./strategies";
+import { isRoundless, type AnyStrategy, type ChangeLevel, type RoundFill } from "./strategies";
 
 export type ChallengeSettings = {
   title: string;
@@ -81,9 +81,18 @@ export function planSettingsChange(
     }
   }
 
+  // The kind of list (with rounds, or a box without them) is chosen once: what its items are depends on it.
+  const box = isRoundless(before.strategy);
+  if (box !== isRoundless(after.strategy)) {
+    add("liste türü", "blocked", box ? "Öneri kutusu turlu bir listeye çevrilemez." : "Turlu bir liste öneri kutusuna çevrilemez.");
+    return changes;
+  }
+
   const timingChanged =
     after.cadenceUnit !== before.cadenceUnit || after.cadenceInterval !== before.cadenceInterval || after.startsOn !== before.startsOn;
-  if (timingChanged) {
+  if (box && (timingChanged || after.endsOn !== before.endsOn)) {
+    add("zaman", "blocked", "Öneri kutusunda tur ve tarih yok.");
+  } else if (timingChanged) {
     if (hasItems) {
       add("zaman", "blocked", "Listede öge varken sıklık ve başlangıç tarihi değiştirilemez: turların tarihleri değişir, ögeler başka turlara düşer.");
     } else {
@@ -91,7 +100,7 @@ export function planSettingsChange(
     }
   }
 
-  if (after.endsOn !== before.endsOn) {
+  if (after.endsOn !== before.endsOn && !box) {
     const cadence = { unit: after.cadenceUnit, interval: after.cadenceInterval };
     const shorter = after.endsOn !== null && (before.endsOn === null || after.endsOn < before.endsOn);
     if (!shorter) {

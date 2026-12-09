@@ -19,8 +19,9 @@ import { getChallengeStates, listWorkflowsForGroup } from "@/modules/workflows/q
 import { getChallengeAccess, listParticipants } from "./context";
 import { todayIn } from "./domain/cadence";
 import { canAddAs } from "./domain/additions";
+import { sortBox } from "./domain/box";
 import { canAcceptSuggestion, describeSlotOption } from "./domain/plan";
-import type { SuggestionOptions } from "./domain/strategies";
+import { isRoundless, type SuggestionOptions } from "./domain/strategies";
 import { entryFilterKey } from "@/modules/entries/filter-key";
 import { buildSlots, defaultSlot, loadPlanRounds, loadSlotOptions, toSlotOptions, type SlotOption } from "./planning";
 import { syncRounds } from "./rounds";
@@ -114,15 +115,18 @@ export async function getChallengePage(userId: string, challengeId: string) {
         droppedStateId: firstStateIn(states, "dropped")?.id ?? null,
       }
     : null;
+  // A box ("Öneri kutusu") has no rounds: its page is the two halves of `box`.
+  const box = isRoundless(challenge.strategy);
   // Lists without planning: their rounds around the current one, and what the viewer may add there.
-  const timeline = planning
-    ? null
-    : await loadTimeline(challenge, {
-        roundRows,
-        cards,
-        participants,
-        viewer: { id: userId, isParticipant: access.isParticipant, isAdmin: access.isAdmin },
-      });
+  const timeline =
+    planning || box
+      ? null
+      : await loadTimeline(challenge, {
+          roundRows,
+          cards,
+          participants,
+          viewer: { id: userId, isParticipant: access.isParticipant, isAdmin: access.isAdmin },
+        });
 
   return {
     viewerId: userId,
@@ -159,6 +163,7 @@ export async function getChallengePage(userId: string, challengeId: string) {
     filterKeys: cards.map((card) => entryFilterKey(card)),
     plan,
     timeline,
+    box: box ? sortBox(cards, userId) : null,
     board: states.map((state) => ({
       state,
       entries: cards.filter((card) => card.state.id === state.id && !(poolRules && isPoolCandidate(card))),
@@ -265,8 +270,11 @@ const OFF_ROUND_OPTIONS: SuggestionOptions = { allowed: true, placement: "round"
 
 /** Where an addition goes and whose it is, as the add panel shows (and switches) them. */
 export type AddContext = {
-  /** Planning lists choose a round in the form; pool lists add to the pool unless a round is named. */
-  kind: "plan" | "pool" | "rounds";
+  /**
+   * Planning lists choose a round in the form; pool lists add to the pool unless a round is named; a box
+   * ("Öneri kutusu") has no rounds, a suggestion goes to one person.
+   */
+  kind: "plan" | "pool" | "rounds" | "box";
   /** The round it goes into (lists without planning); null for a pool, "Tur dışı", or when no round runs. */
   round: { index: number; label: string; timing: RoundTiming } | null;
   /** Lists without planning: it goes in as "Tur dışı" (planning lists choose that in the form). */
@@ -301,8 +309,10 @@ export async function getSuggestPageData(userId: string, challengeId: string, pa
   const allowedTypes = mediaTypeOptions.map((type) => type.slug);
   const active = participants.filter((participant) => participant.isActive);
 
+  // A box ("Öneri kutusu"): a suggestion from the viewer to one person, with no round and no one else's name.
+  const box = isRoundless(challenge.strategy);
   // Whose item it is: group admins may pick another participant.
-  const creditedId = access.isAdmin && params.as && active.some((participant) => participant.userId === params.as) ? params.as : userId;
+  const creditedId = !box && access.isAdmin && params.as && active.some((participant) => participant.userId === params.as) ? params.as : userId;
   const planningRules = strategy.planning?.(config) ?? null;
   const poolList = Boolean(strategy.poolRules?.(config));
   const may = canAddAs({
@@ -312,7 +322,7 @@ export async function getSuggestPageData(userId: string, challengeId: string, pa
     creditedIsParticipant: active.some((participant) => participant.userId === creditedId),
     isAdmin: access.isAdmin,
   });
-  const offRound = params.round === "off";
+  const offRound = !box && params.round === "off";
   // Links that switch the panel's round or person and keep the rest (a planning list keeps its round and mode).
   const link = (round: number | "off" | null, as: string) => {
     const query = new URLSearchParams({ add: "1" });
@@ -337,6 +347,8 @@ export async function getSuggestPageData(userId: string, challengeId: string, pa
   let options: SuggestionOptions;
   if (planningRules) {
     options = blocked ?? (await getSuggestionState(challenge, creditedId)).options;
+  } else if (box) {
+    options = blocked ?? (await checkTarget(db, challenge, creditedId, null));
   } else {
     const [roundRows, filled] = await Promise.all([
       loadPlanRounds(challengeId),
@@ -396,7 +408,7 @@ export async function getSuggestPageData(userId: string, challengeId: string, pa
   }
 
   const context: AddContext = {
-    kind: planningRules ? "plan" : poolList ? "pool" : "rounds",
+    kind: box ? "box" : planningRules ? "plan" : poolList ? "pool" : "rounds",
     round: target ? { index: target.index, label: target.label, timing: target.timing } : null,
     offRound: offRound && !planningRules,
     participantCount: active.length,
@@ -411,19 +423,20 @@ export async function getSuggestPageData(userId: string, challengeId: string, pa
             : { kind: "person", name: names.get(recipientId) ?? "?" },
     })),
     rounds,
-    people: access.isAdmin
-      ? [...active]
-          .sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId))
-          .map((participant) => ({
-            id: participant.userId,
-            name: participant.userId === userId ? `${participant.name} (sen)` : participant.name,
-            href: link(
-              offRound ? "off" : target && !(target.timing === "current" && !poolList) ? target.index : null,
-              participant.userId,
-            ),
-            selected: participant.userId === creditedId,
-          }))
-      : [],
+    people:
+      access.isAdmin && !box
+        ? [...active]
+            .sort((a, b) => Number(b.userId === userId) - Number(a.userId === userId))
+            .map((participant) => ({
+              id: participant.userId,
+              name: participant.userId === userId ? `${participant.name} (sen)` : participant.name,
+              href: link(
+                offRound ? "off" : target && !(target.timing === "current" && !poolList) ? target.index : null,
+                participant.userId,
+              ),
+              selected: participant.userId === creditedId,
+            }))
+        : [],
   };
 
   const planning = planningRules;
@@ -448,20 +461,23 @@ export async function getSuggestPageData(userId: string, challengeId: string, pa
   const [preselected, picks, existingRows] = await Promise.all([
     params.media && isUuid(params.media) ? findPick(params.media, allowedTypes) : Promise.resolve(null),
     options.allowed ? listMyPicks(userId, allowedTypes) : Promise.resolve([]),
-    // What the list already holds (dropped items may come back), to mark search results.
-    db
-      .select({
-        entryId: entries.id,
-        id: mediaItems.id,
-        source: mediaItems.source,
-        externalId: mediaItems.externalId,
-        ...titleColumns,
-        mediaType: mediaItems.mediaType,
-      })
-      .from(entries)
-      .innerJoin(mediaItems, eq(mediaItems.id, entries.mediaItemId))
-      .innerJoin(workflowStates, eq(workflowStates.id, entries.stateId))
-      .where(and(eq(entries.challengeId, challengeId), ne(workflowStates.category, "dropped"))),
+    // What the list already holds (dropped items may come back), to mark search results. A box may
+    // hold an item once per person it was suggested to, so nothing is marked there.
+    box
+      ? Promise.resolve([])
+      : db
+          .select({
+            entryId: entries.id,
+            id: mediaItems.id,
+            source: mediaItems.source,
+            externalId: mediaItems.externalId,
+            ...titleColumns,
+            mediaType: mediaItems.mediaType,
+          })
+          .from(entries)
+          .innerJoin(mediaItems, eq(mediaItems.id, entries.mediaItemId))
+          .innerJoin(workflowStates, eq(workflowStates.id, entries.stateId))
+          .where(and(eq(entries.challengeId, challengeId), ne(workflowStates.category, "dropped"))),
   ]);
 
   return {

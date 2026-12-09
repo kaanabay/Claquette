@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { badgeLabel, describeNotification, isNotifiable, notificationHref } from "./domain";
+import { badgeLabel, describeNotification, isNotifiable, notificationHref, notifiedEntry } from "./domain";
 
 describe("isNotifiable", () => {
+  it("keeps a box's suggestions between the two people they are between", () => {
+    const entry = notifiedEntry({ entryId: "e", strategy: "box", suggestedBy: "kaan", suggestedFor: "ayse" });
+    expect(isNotifiable("entry.suggested", { title: "Dune" }, "ayse", entry)).toBe(true);
+    expect(isNotifiable("entry.state_changed", { title: "Dune", to: "Reddedildi" }, "kaan", entry)).toBe(true);
+    expect(isNotifiable("entry.suggested", { title: "Dune" }, "deniz", entry)).toBe(false);
+    // The same in a list with rounds reaches everyone taking part.
+    const round = notifiedEntry({ entryId: "e", strategy: "open", suggestedBy: "kaan", suggestedFor: "ayse" });
+    expect(isNotifiable("entry.suggested", { title: "Dune" }, "deniz", round)).toBe(true);
+    expect(notifiedEntry({ entryId: null, strategy: "box", suggestedBy: null, suggestedFor: null })).toBeNull();
+  });
+
+  it("reaches only the activity's own audience when it names one (a deleted box suggestion)", () => {
+    const data = { title: "Dune", audience: ["kaan", "ayse"] };
+    expect(isNotifiable("entry.deleted", data, "ayse")).toBe(true);
+    expect(isNotifiable("entry.deleted", data, "deniz")).toBe(false);
+  });
+
   it("passes on what others did with items, notes and lists", () => {
     expect(isNotifiable("entry.suggested", { title: "Dune" })).toBe(true);
     expect(isNotifiable("note.added", {})).toBe(true);

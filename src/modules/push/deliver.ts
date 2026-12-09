@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { after } from "next/server";
 import { db } from "@/db";
 import { activities, challengeParticipants, challenges, entries, groupMembers, groups, users } from "@/db/schema";
-import { isNotifiable, notificationHref } from "@/modules/notifications/domain";
+import { isNotifiable, notificationHref, notifiedEntry } from "@/modules/notifications/domain";
 import { pushConfig } from "./config";
 import { activityMessage } from "./domain";
 import { devicesFor } from "./queries";
@@ -44,7 +44,9 @@ export async function deliverActivity(activityId: string): Promise<void> {
         entryId: activities.entryId,
         actorId: activities.actorId,
         actorName: actorUser.name,
+        suggestedBy: entries.suggestedBy,
         suggestedFor: entries.suggestedFor,
+        strategy: challenges.strategy,
       })
       .from(activities)
       .innerJoin(groups, eq(groups.id, activities.groupId))
@@ -77,7 +79,7 @@ export async function deliverActivity(activityId: string): Promise<void> {
           )
           .where(members)
       : await db.select({ userId: groupMembers.userId }).from(groupMembers).where(members);
-    const userIds = recipients.map((row) => row.userId).filter((userId) => isNotifiable(activity.type, activity.data, userId));
+    const userIds = recipients.map((row) => row.userId).filter((userId) => isNotifiable(activity.type, activity.data, userId, notifiedEntry(activity)));
     const devices = await devicesFor(userIds, "activity");
     if (devices.length === 0) return;
 

@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { activities, challengeParticipants, challenges, entries, groupMembers, groups, notificationReads, notificationState, users } from "@/db/schema";
-import { describeNotification, isNotifiable, notificationHref } from "./domain";
+import { describeNotification, isNotifiable, notificationHref, notifiedEntry } from "./domain";
 
 /** How many recent activities the unread count looks at; beyond it the badge says "9+" anyway. */
 const WINDOW = 200;
@@ -46,7 +46,9 @@ export async function getNotifications(userId: string, options: { before?: Date 
       actorId: activities.actorId,
       actorName: actorUser.name,
       actorAvatar: actorUser.avatarVersion,
+      suggestedBy: entries.suggestedBy,
       suggestedFor: entries.suggestedFor,
+      strategy: challenges.strategy,
     })
     .from(activities)
     .innerJoin(groupMembers, and(eq(groupMembers.groupId, activities.groupId), eq(groupMembers.userId, userId)))
@@ -73,7 +75,7 @@ export async function getNotifications(userId: string, options: { before?: Date 
     .orderBy(desc(activities.createdAt))
     .limit(WINDOW);
 
-  const notifiable = rows.filter((row) => isNotifiable(row.type, row.data, userId));
+  const notifiable = rows.filter((row) => isNotifiable(row.type, row.data, userId, notifiedEntry(row)));
   const [state, reads] = await Promise.all([
     db
       .select({ readBefore: notificationState.readBefore, joined: users.createdAt })

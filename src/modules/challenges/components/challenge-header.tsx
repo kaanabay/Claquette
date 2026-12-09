@@ -2,6 +2,7 @@ import {
   Archive,
   ArrowLeft,
   CalendarDays,
+  Inbox,
   Info,
   LogIn,
   LogOut,
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { ExportMenu } from "@/modules/exports/components/export-menu";
 import { advanceTurnAction, joinChallengeAction, leaveChallengeAction, setChallengeStatusAction } from "../actions";
 import { describeCadence } from "../domain/cadence";
+import { BOX_LABEL } from "../domain/strategies";
 import type { ChallengePageData } from "../queries";
 import { addBlockedReason, CHALLENGE_STATUS_LABELS } from "../timeline";
 
@@ -47,6 +49,8 @@ export function ChallengeHeader({
   const active = participants.filter((participant) => participant.isActive);
   const isActive = challenge.status === "active";
   const hidden = <input type="hidden" name="challengeId" value={challenge.id} />;
+  // A box ("Öneri kutusu") has no rounds: no cadence, no rule, no next turn.
+  const box = data.box !== null;
 
   return (
     <header className="flex flex-col gap-5">
@@ -63,13 +67,21 @@ export function ChallengeHeader({
           {challenge.description ? <p className="mt-2 max-w-2xl text-muted-foreground">{challenge.description}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             {!isActive ? <Badge tone="amber">{CHALLENGE_STATUS_LABELS[challenge.status]}</Badge> : null}
-            <Badge>
-              <CalendarDays /> {describeCadence({ unit: challenge.cadenceUnit, interval: challenge.cadenceInterval })}
-            </Badge>
-            <Badge title={strategy.summary}>
-              <Repeat /> {strategy.label}
-            </Badge>
-            <Badge>{strategy.description}</Badge>
+            {box ? (
+              <Badge tone="sky" title={strategy.summary}>
+                <Inbox /> {BOX_LABEL}
+              </Badge>
+            ) : (
+              <>
+                <Badge>
+                  <CalendarDays /> {describeCadence({ unit: challenge.cadenceUnit, interval: challenge.cadenceInterval })}
+                </Badge>
+                <Badge title={strategy.summary}>
+                  <Repeat /> {strategy.label}
+                </Badge>
+                <Badge>{strategy.description}</Badge>
+              </>
+            )}
             <Badge>
               {challenge.mediaTypes.length
                 ? challenge.mediaTypes.map((slug) => typeLabels[slug] ?? slug).join(", ")
@@ -92,7 +104,7 @@ export function ChallengeHeader({
               </SubmitButton>
             </ActionForm>
           ) : null}
-          {challenge.cadenceUnit === "none" && isActive && (access.isParticipant || access.canManage) ? (
+          {challenge.cadenceUnit === "none" && !box && isActive && (access.isParticipant || access.canManage) ? (
             <ActionForm action={advanceTurnAction}>
               {hidden}
               <SubmitButton variant="outline">

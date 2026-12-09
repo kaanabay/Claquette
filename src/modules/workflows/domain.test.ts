@@ -62,4 +62,12 @@ describe("canChangeState", () => {
     expect(canChangeState({ ...base, actorId: "c", suggestedFor: null })).toBe(true);
     expect(canChangeState({ ...base, actorId: "x", suggestedFor: null, isParticipant: false })).toBe(false);
   });
+
+  it("keeps a box's suggestion between its two people, once answered too", () => {
+    const accepted = { ...base, currentCategory: "active" as StateCategory, targetCategory: "done" as StateCategory, between: true };
+    expect(canChangeState({ ...accepted, actorId: "c" })).toBe(false);
+    expect(canChangeState({ ...accepted, actorId: "a" })).toBe(true);
+    expect(canChangeState({ ...accepted, actorId: "b" })).toBe(true);
+    expect(canChangeState({ ...accepted, actorId: "c", isGroupAdmin: true })).toBe(true);
+  });
 });

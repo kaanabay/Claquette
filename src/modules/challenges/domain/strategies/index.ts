@@ -1,3 +1,4 @@
+import { boxStrategy } from "./box";
 import { jointStrategy } from "./joint";
 import { openStrategy } from "./open";
 import { poolStrategy } from "./pool";
@@ -6,11 +7,12 @@ import type { AnyStrategy, ConfigField } from "./types";
 
 export * from "./types";
 export { pickFromPool } from "./pool";
+export { BOX_LABEL } from "./box";
 
 // The registry. To add a strategy (e.g. "random draw", "bracket", "theme of the month"),
 // implement ChallengeStrategy in a new file and list it here — the database stores only
 // the key and a JSON config, so no migration is needed. The first one is the form's default.
-export const STRATEGIES = [jointStrategy, rotationStrategy, openStrategy, poolStrategy] as const satisfies readonly AnyStrategy[];
+export const STRATEGIES = [jointStrategy, rotationStrategy, openStrategy, poolStrategy, boxStrategy] as const satisfies readonly AnyStrategy[];
 
 export type StrategyKey = (typeof STRATEGIES)[number]["key"];
 
@@ -19,6 +21,15 @@ export const STRATEGY_KEYS = STRATEGIES.map((s) => s.key) as [StrategyKey, ...St
 export function findStrategy(key: string): AnyStrategy | undefined {
   return (STRATEGIES as readonly AnyStrategy[]).find((s) => s.key === key);
 }
+
+/** A list without rounds ("Öneri kutusu"); see `ChallengeStrategy.roundless`. */
+export const isRoundless = (key: string): boolean => findStrategy(key)?.roundless === true;
+
+/** Strategy keys of lists without rounds, for queries. */
+export const ROUNDLESS_KEYS: string[] = (STRATEGIES as readonly AnyStrategy[]).filter((s) => s.roundless).map((s) => s.key);
+
+/** The rules offered for a list with rounds (a box is chosen as a kind of list, not as a rule). */
+export const ROUND_STRATEGIES = (STRATEGIES as readonly AnyStrategy[]).filter((s) => !s.roundless);
 
 export function getStrategy(key: string): AnyStrategy {
   const strategy = findStrategy(key);

@@ -24,8 +24,11 @@ type Props = {
   challengeId: string;
   mediaTypes: MediaTypeOption[];
   targets: { id: string | null; name: string }[];
-  /** "off": "Tur dışı", into no round (planning lists offer it among their own choices). */
-  placement: "round" | "pool" | "plan" | "off";
+  /**
+   * "off": "Tur dışı", into no round (planning lists offer it among their own choices). "direct": a box's
+   * suggestion to one person, who has to be picked.
+   */
+  placement: "round" | "pool" | "plan" | "off" | "direct";
   plan?: {
     options: RoundChoice[];
     defaultIndex: number | null;
@@ -39,7 +42,7 @@ type Props = {
    * for a pool), and the person it is credited to when a group admin adds for someone else.
    */
   context?: {
-    kind: "plan" | "pool" | "rounds";
+    kind: "plan" | "pool" | "rounds" | "box";
     round: { index: number; label: string; timing: "past" | "current" | "future" } | null;
     credited: { id: string; name: string; isViewer: boolean };
     /** For a round that is over: how "who finished it?" asks about each possible recipient. */
@@ -77,6 +80,7 @@ const SUBMIT_LABELS = {
   behalf: ["Adına ekle", "ögeyi adına ekle"],
   poolRound: ["Tura ekle", "ögeyi tura ekle"],
   off: ["Tur dışına ekle", "ögeyi tur dışına ekle"],
+  direct: ["Öneriyi gönder", "öneriyi gönder"],
 } as const;
 
 function SuggestFormInner({
@@ -102,7 +106,8 @@ function SuggestFormInner({
   const [handled, setHandled] = useState(state);
   const [planMode, setPlanMode] = useState<"plan" | "suggest" | "off">(plan?.defaultMode ?? "suggest");
   const [roundIndex, setRoundIndex] = useState<string>(plan?.defaultIndex !== null && plan?.defaultIndex !== undefined ? String(plan.defaultIndex) : "");
-  const [recipientId, setRecipientId] = useState(targets[0]?.id ?? "");
+  // A box's suggestion goes to someone picked on purpose, never to whoever comes first.
+  const [recipientId, setRecipientId] = useState(placement === "direct" && targets.length > 1 ? "" : (targets[0]?.id ?? ""));
 
   // Rounds filled up meanwhile (e.g. by the part of a batch that went in): move on to a free one,
   // since a disabled option isn't submitted.
@@ -321,6 +326,9 @@ function SuggestFormInner({
               <p className="text-sm text-muted-foreground">Öneri ortak havuza girer; tur seçimi kurallara göre yapılır.</p>
             ) : null}
             <RecipientField targets={targets} value={recipientId ?? ""} onChange={setRecipientId} poolRound={placement === "pool"} />
+            {placement === "direct" && recipientId === "" ? (
+              <p className="-mt-2 text-xs text-muted-foreground">Kime önerdiğini seç.</p>
+            ) : null}
             {onBehalf && context ? (
               <p className="-mt-2 text-xs text-muted-foreground">Öge {context.credited.name} adına girer.</p>
             ) : null}
@@ -336,7 +344,7 @@ function SuggestFormInner({
           pending={pending}
           size="lg"
           className="self-start max-sm:self-stretch"
-          disabled={count === 0 || (intoPlan && roundIndex === "")}
+          disabled={count === 0 || (intoPlan && roundIndex === "") || (placement === "direct" && recipientId === "")}
         >
           <Send /> {count > 1 ? `${count} ${many}` : one}
         </SubmitButton>

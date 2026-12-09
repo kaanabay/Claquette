@@ -20,6 +20,7 @@ import { isUuid } from "@/lib/utils";
 import { listEntryActivity } from "@/modules/activity/service";
 import { getChallengeAccess, listParticipants } from "@/modules/challenges/context";
 import { todayIn } from "@/modules/challenges/domain/cadence";
+import { isRoundless } from "@/modules/challenges/domain/strategies";
 import { canAcceptSuggestion, isPlanStateChangeAllowed } from "@/modules/challenges/domain/plan";
 import { loadSlotOptions, planningRules, poolRulesOf, roundLabel } from "@/modules/challenges/planning";
 import { canChangeState, type StateCategory } from "@/modules/workflows/domain";
@@ -45,6 +46,8 @@ export type EntryCard = {
   roundEndsOn: string | null;
   /** "Tur dışı": taken on outside the rounds, each person finishes it on their own time. */
   offRound: boolean;
+  /** In a box ("Öneri kutusu", no rounds): a suggestion to one person, never "Tur dışı" nor overdue. */
+  box: boolean;
   state: { id: string; label: string; category: StateCategory; color: string; position: number };
   media: {
     /** The catalog item (what "Listeme ekle" puts on a personal list). */
@@ -94,6 +97,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
       id: entries.id,
       challengeId: entries.challengeId,
       challengeTitle: challenges.title,
+      strategy: challenges.strategy,
       cadenceUnit: challenges.cadenceUnit,
       timezone: groups.timezone,
       roundId: entries.roundId,
@@ -194,11 +198,14 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
     const names = new Map(participants.map((participant) => [participant.userId, participant.name]));
     if (row.suggestedForId && row.suggestedForName) names.set(row.suggestedForId, row.suggestedForName);
     const assignees = assigneesOf(row.suggestedForId, participants);
-    const offRound = placeOf({ roundId: row.roundId, category: row.stateCategory }) === "off";
+    // A box's accepted item is tracked like a "Tur dışı" one (no date, never overdue) but isn't called that.
+    const box = isRoundless(row.strategy);
+    const outside = placeOf({ roundId: row.roundId, category: row.stateCategory }) === "off";
+    const offRound = outside && !box;
     const timing =
       row.roundId && row.roundStartsOn
         ? roundTiming({ startsOn: row.roundStartsOn, endsOn: row.roundEndsOn, closedAt: row.roundClosedAt }, today(row.timezone))
-        : offRound
+        : outside
           ? "off"
           : null;
     const tracking = trackEntry({
@@ -224,6 +231,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
       roundStartsOn: row.roundStartsOn,
       roundEndsOn: row.roundEndsOn,
       offRound,
+      box,
       state: {
         id: row.stateId,
         label: row.stateLabel,
@@ -360,6 +368,7 @@ export async function getEntryPage(userId: string, entryId: string) {
         targetCategory: state.category,
         isParticipant: access.isParticipant,
         isGroupAdmin: access.isAdmin,
+        between: isRoundless(access.challenge.strategy),
       }) &&
       (!planning || isPlanStateChangeAllowed({ inRound: row.roundId !== null, targetCategory: state.category })),
   );
@@ -415,6 +424,7 @@ export async function getEntryPage(userId: string, entryId: string) {
   }
 
   const assignees = assigneesOf(row.suggestedForId, participants.filter((participant) => participant.isActive));
+  const box = isRoundless(access.challenge.strategy);
   const nameOf = (id: string) => people.find((person) => person.userId === id)?.name ?? (id === row.suggestedForId ? row.suggestedForName : null) ?? "?";
   const tracking = trackEntry({
     category: current.category,
@@ -444,7 +454,9 @@ export async function getEntryPage(userId: string, entryId: string) {
         row.roundIndex !== null && row.roundStartsOn
           ? roundLabel(access.challenge, { index: row.roundIndex, startsOn: row.roundStartsOn, endsOn: row.roundEndsOn })
           : null,
-      isPoolCandidate: !planning && place === "waiting",
+      // Waiting for a round in the pool (a box's waiting suggestion only waits for its answer).
+      isPoolCandidate: !planning && !box && place === "waiting",
+      box,
       suggestedBy: row.suggestedById ? { id: row.suggestedById, name: row.suggestedByName ?? "?" } : null,
       suggestedFor: row.suggestedForId ? { id: row.suggestedForId, name: row.suggestedForName ?? "?" } : null,
       media: row.media,
@@ -459,6 +471,7 @@ export async function getEntryPage(userId: string, entryId: string) {
       place,
       canTakeOff:
         isActiveList &&
+        !box &&
         canTakeOffRound({
           actorId: userId,
           suggestedBy: row.suggestedById,
@@ -470,7 +483,7 @@ export async function getEntryPage(userId: string, entryId: string) {
         }),
       // Back to the pool or the suggestions, while it is still open.
       backTo:
-        place === "off" && current.category === "active" && isActiveList && (access.isParticipant || access.isAdmin)
+        place === "off" && !box && current.category === "active" && isActiveList && (access.isParticipant || access.isAdmin)
           ? waitingPlaceOf({ pool: poolRulesOf(access.challenge) !== null, planning: planning !== null })
           : null,
     },

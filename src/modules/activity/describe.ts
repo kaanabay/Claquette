@@ -60,6 +60,9 @@ export function describeActivity(type: string, data: Record<string, unknown>, ha
       );
     }
     case "entry.state_changed":
+      // The person a suggestion was put to answered it.
+      if (data.answer === "accept") return `${title} önerisini kabul etti`;
+      if (data.answer === "reject") return `${title} önerisini reddetti`;
       if (data.reopened) return `${title} yeniden «${String(data.to)}» oldu`;
       if (data.gaveUp) return `${title} kimse bitirmeyeceği için «${String(data.to)}» oldu`;
       return data.automatic

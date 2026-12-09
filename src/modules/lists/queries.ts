@@ -20,6 +20,7 @@ import {
 import { searchText, type FilterKey } from "@/lib/search-text";
 import { fromDayValue } from "@/lib/short-date";
 import { isUuid } from "@/lib/utils";
+import { ROUNDLESS_KEYS } from "@/modules/challenges/domain/strategies";
 import { entryIsVisible } from "@/modules/diary/domain";
 import { titleColumns } from "@/modules/media/columns";
 import { describeExisting } from "@/modules/media/keys";
@@ -479,8 +480,11 @@ export async function loadFinishedShelf(
   ]);
 }
 
-/** Shared lists the user can add to (active participant, active list): "Ortak listeye öner". */
-async function listShareTargets(userId: string) {
+/**
+ * Shared lists the user can add to (active participant, active list): "Ortak listeye öner". `boxesOnly`:
+ * only the boxes ("Öneri kutusu"), which "Listeme ekle" offers wherever an item shows ("Öner").
+ */
+async function listShareTargets(userId: string, boxesOnly = false) {
   return db
     .select({ id: challenges.id, title: challenges.title, groupName: groups.name, mediaTypes: challenges.mediaTypes })
     .from(challengeParticipants)
@@ -491,6 +495,7 @@ async function listShareTargets(userId: string) {
         eq(challengeParticipants.userId, userId),
         eq(challengeParticipants.isActive, true),
         eq(challenges.status, "active"),
+        boxesOnly ? inArray(challenges.strategy, ROUNDLESS_KEYS) : undefined,
       ),
     )
     .orderBy(asc(groups.name), asc(challenges.title));
@@ -499,9 +504,10 @@ async function listShareTargets(userId: string) {
 /**
  * "Listeme ekle": the person's lists outside the archive, in their order, and which of them hold
  * the catalog item already (a list holds an item at most once); archived ones are only counted.
+ * Also the boxes ("Öneri kutusu") the person takes part in, for "Öner".
  */
 export async function listAddTargets(userId: string, mediaItemId: string) {
-  const [rows, order] = await Promise.all([
+  const [rows, order, boxes] = await Promise.all([
     db
       .select({
         id: lists.id,
@@ -516,9 +522,13 @@ export async function listAddTargets(userId: string, mediaItemId: string) {
       .leftJoin(listItems, and(eq(listItems.listId, lists.id), eq(listItems.mediaItemId, mediaItemId)))
       .where(eq(lists.ownerId, userId)),
     getListsOrder(userId),
+    listShareTargets(userId, true),
   ]);
-  // In the order of "Listelerim".
-  return addTargetsOf(orderLists(rows, order).map((row) => ({ id: row.id, title: row.title, archived: row.archivedAt !== null, itemId: row.itemId })));
+  // In the order of "Listelerim"; the boxes the person takes part in follow ("Öner").
+  return {
+    ...addTargetsOf(orderLists(rows, order).map((row) => ({ id: row.id, title: row.title, archived: row.archivedAt !== null, itemId: row.itemId }))),
+    boxes,
+  };
 }
 
 /**

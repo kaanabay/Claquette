@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ListCheck, ListPlus, Plus } from "lucide-react";
+import { Check, ListCheck, ListPlus, Plus, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/menu";
@@ -14,7 +14,10 @@ import { addedToListNotice, holdingNote, newListNotice, noTargetsNote, type List
 /** The item to add: its catalog id and type, and its name for the notice. */
 export type ItemToAdd = { mediaItemId: string; mediaType: string; title: string };
 
-type Targets = { lists: ListTarget[]; archived: number };
+/** A box ("Öneri kutusu") the person takes part in: "Öner" opens its form with the item. */
+type BoxTarget = { id: string; title: string; groupName: string; mediaTypes: string[] };
+
+type Targets = { lists: ListTarget[]; archived: number; boxes: BoxTarget[] };
 
 async function fetchTargets(mediaItemId: string): Promise<Targets | null> {
   try {
@@ -81,8 +84,19 @@ export function AddToListMenu({
  * (the notice's "Geri al" takes it off again); a list that holds it already says so and leads to it.
  * "Yeni liste" names a new list that starts with the item. Loaded when the menu opens, and ahead of that
  * on a hover or a focus, so every opening is fresh. `besides`: the list the menu belongs to, left out.
+ * The boxes the person takes part in follow ("Öner"), unless the menu offers them itself (`boxes`).
  */
-export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item: ItemToAdd; besides?: string; heading?: string }) {
+export function ListTargets({
+  item,
+  besides,
+  heading = "Listeme ekle",
+  boxes = true,
+}: {
+  item: ItemToAdd;
+  besides?: string;
+  heading?: string;
+  boxes?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [targets, setTargets] = useState<Targets | "failed" | null>(null);
   // The "Yeni liste" field: shown after a tap on its row (at once when there is no list to offer),
@@ -178,6 +192,10 @@ export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item:
   }
 
   const shown = targets && targets !== "failed" ? targets.lists.filter((list) => list.id !== besides) : [];
+  const boxTargets =
+    boxes && targets && targets !== "failed"
+      ? (targets.boxes ?? []).filter((box) => box.mediaTypes.length === 0 || box.mediaTypes.includes(item.mediaType))
+      : [];
   return (
     <div ref={ref} className="flex flex-col gap-0.5">
       <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">{heading}</p>
@@ -221,6 +239,25 @@ export function ListTargets({ item, besides, heading = "Listeme ekle" }: { item:
               </button>
             </div>
           )}
+          {boxTargets.length > 0 ? (
+            <>
+              <hr className="my-1" />
+              <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Öner</p>
+              <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
+                {boxTargets.map((box) => (
+                  <li key={box.id}>
+                    <Link href={`/challenges/${box.id}?add=1&media=${item.mediaItemId}`} className={row}>
+                      <Send className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{box.title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{box.groupName}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </>
       )}
     </div>

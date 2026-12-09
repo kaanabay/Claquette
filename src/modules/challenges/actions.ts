@@ -7,7 +7,7 @@ import { type ActionState, toActionState, validationError } from "@/lib/action-s
 import { formList, formValues } from "@/lib/forms";
 import { requireUser } from "@/modules/auth/session";
 import { CADENCE_PRESETS, CADENCE_UNITS } from "./domain/cadence";
-import { configFieldName, getStrategy, readConfigFromForm, STRATEGY_KEYS } from "./domain/strategies";
+import { configFieldName, getStrategy, isRoundless, readConfigFromForm, STRATEGY_KEYS } from "./domain/strategies";
 import {
   advanceTurn,
   createChallenge,
@@ -32,10 +32,11 @@ const createChallengeSchema = z
     groupId: z.uuid(),
     title: z.string().trim().min(1, "Listeye bir başlık ver.").max(80, "En fazla 80 karakter."),
     description: optionalText(500),
-    cadencePreset: z.enum(["custom", ...CADENCE_PRESETS.map((preset) => preset.key)]),
+    // A list without rounds ("Öneri kutusu") sends no timing.
+    cadencePreset: z.enum(["custom", ...CADENCE_PRESETS.map((preset) => preset.key)]).optional(),
     cadenceUnit: z.enum(CADENCE_UNITS).optional(),
     cadenceInterval: z.coerce.number().int().min(1, "En az 1.").max(365, "En fazla 365.").optional(),
-    startsOn: z.iso.date("Geçerli bir başlangıç tarihi seç."),
+    startsOn: z.iso.date("Geçerli bir başlangıç tarihi seç.").optional(),
     endsOn: z
       .union([z.iso.date("Geçerli bir tarih seç."), z.literal("")])
       .optional()
@@ -50,7 +51,15 @@ const createChallengeSchema = z
       .optional()
       .transform((value) => value === "on"),
   })
-  .refine((data) => !data.endsOn || data.endsOn >= data.startsOn, {
+  .refine((data) => isRoundless(data.strategy) || data.cadencePreset !== undefined, {
+    path: ["cadenceInterval"],
+    message: "Bir sıklık seç.",
+  })
+  .refine((data) => isRoundless(data.strategy) || data.startsOn !== undefined, {
+    path: ["startsOn"],
+    message: "Geçerli bir başlangıç tarihi seç.",
+  })
+  .refine((data) => !data.endsOn || !data.startsOn || data.endsOn >= data.startsOn, {
     path: ["endsOn"],
     message: "Bitiş tarihi başlangıçtan önce olamaz.",
   });
@@ -64,7 +73,9 @@ export async function createChallengeAction(_prev: ActionState, formData: FormDa
   const preset = CADENCE_PRESETS.find((p) => p.key === data.cadencePreset);
   const cadence = preset
     ? { unit: preset.unit, interval: preset.interval }
-    : { unit: data.cadenceUnit ?? "week", interval: data.cadenceInterval ?? 1 };
+    : data.cadencePreset === "custom"
+      ? { unit: data.cadenceUnit ?? "week", interval: data.cadenceInterval ?? 1 }
+      : { unit: "none" as const, interval: 1 };
 
   // Strategy options are validated by the strategy's own schema.
   const strategy = getStrategy(data.strategy);
@@ -91,7 +102,7 @@ export async function createChallengeAction(_prev: ActionState, formData: FormDa
       mediaTypes: formList(formData, "mediaTypes"),
       cadenceUnit: cadence.unit,
       cadenceInterval: cadence.interval,
-      startsOn: data.startsOn,
+      startsOn: data.startsOn ?? null,
       endsOn: data.endsOn,
       strategy: strategy.key,
       strategyConfig: config.data,

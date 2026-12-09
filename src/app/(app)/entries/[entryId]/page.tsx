@@ -58,16 +58,19 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
 
   const { entry, access, current, transitions, plan, offRound, people, tracking, mine, notes, votes, votedByMe, activity, canDelete, onMyLists } =
     data;
-  const isOffRound = offRound.place === "off";
-  const where = entry.roundLabel
-    ? ` · ${entry.roundLabel}`
-    : isOffRound
-      ? ` · ${OFF_ROUND}`
-      : plan?.isSuggestion
-        ? " · Önerilerde"
-        : entry.isPoolCandidate
-          ? " · Havuzda"
-          : "";
+  // A box's accepted item has no round either, but it is a suggestion to one person, not "Tur dışı".
+  const isOffRound = offRound.place === "off" && !entry.box;
+  const where = entry.box
+    ? " · Öneri kutusu"
+    : entry.roundLabel
+      ? ` · ${entry.roundLabel}`
+      : isOffRound
+        ? ` · ${OFF_ROUND}`
+        : plan?.isSuggestion
+          ? " · Önerilerde"
+          : entry.isPoolCandidate
+            ? " · Havuzda"
+            : "";
   const media = entry.media;
   const facts = [
     media.metadata.runtimeMinutes ? `${media.metadata.runtimeMinutes} dk` : null,
@@ -176,7 +179,7 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
                 <blockquote className="border-l-2 border-primary pl-3 text-sm italic text-muted-foreground">“{entry.pitch}”</blockquote>
               ) : null}
               {plan ? <PlanActions entryId={entry.id} roundIndex={entry.roundIndex} plan={plan} dropped={current.category === "dropped"} /> : null}
-              <OffRoundActions entryId={entry.id} title={formatTitle(media)} offRound={offRound} />
+              {entry.box ? null : <OffRoundActions entryId={entry.id} title={formatTitle(media)} offRound={offRound} />}
               <StateActions
                 entryId={entry.id}
                 current={current}

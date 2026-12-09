@@ -51,6 +51,12 @@ Rules that keep this codebase working:
   round's item without a date (never overdue). A pool candidate someone settles alone leaves the pool for it, and one
   nobody will finish is dropped (`stateAfterProgress`). Moves return where the item was, for "Geri al" (`takeOffRound`,
   `returnFromOffRound`). "İzlemeyeceğim" (`skipped`) settles a person like finishing does.
+- "Öneri kutusu" (strategy `box`, `roundless`; ask `isRoundless` / `ROUNDLESS_KEYS`) is a shared list without rounds:
+  nothing makes a round for it (`syncRounds`, `createRoundsThrough`, `getCurrentRound`), a suggestion goes to one person
+  picked on purpose (placement `direct`; an item once per person) and is never "Tur dışı" (`EntryCard.box`). Only the two
+  people hear of it (`isNotifiable`) or move it (`canChangeState` `between`); home shows only what waits for an answer.
+  The kind is the first question of a new list and never changes (`planSettingsChange`). Its page is `BoxBoard`
+  (`domain/box.ts`: "Sana önerilenler" / "Senin önerdiklerin", person by person); "Listeme ekle" offers it ("Öner").
 - Pages search and filter their items in place (`src/components/item-filter.tsx`): wrap item sections in
   `ItemFilterProvider` and show `ItemFilterBar`. Each item has a `FilterKey` (`mediaFilterKey`, `entryFilterKey`; text
   folded by `src/lib/search-text.ts`); `EntryCard` follows the filter itself, other item markup uses `FilterItem` or

@@ -4,7 +4,7 @@ import { db, type Executor, type Transaction } from "@/db";
 import { challengeParticipants, challenges, groups, roundAssignments, rounds } from "@/db/schema";
 import { logActivity } from "@/modules/activity/service";
 import { isTimeBased, periodAt, periodIndexAt, todayIn, type Cadence, type Period } from "./domain/cadence";
-import { getStrategy, parseStoredConfig, type Participant } from "./domain/strategies";
+import { getStrategy, isRoundless, parseStoredConfig, type Participant } from "./domain/strategies";
 import { drawForRound } from "./pool";
 
 // Rounds are materialized lazily: whenever a page needs a challenge, missing periods up to
@@ -97,6 +97,7 @@ async function insertRounds(challenge: RoundsChallenge, periods: Period[]) {
 
 /** Planning: makes sure rounds 0…index of a time-based challenge exist (future ones included). */
 export async function createRoundsThrough(tx: Transaction, challenge: RoundsChallenge, index: number): Promise<void> {
+  if (isRoundless(challenge.strategy)) throw new Error("A list without rounds has no rounds to create.");
   const [{ maxIndex }] = await tx
     .select({ maxIndex: max(rounds.index) })
     .from(rounds)
@@ -137,7 +138,8 @@ export async function replanUpcomingRounds(challengeId: string): Promise<void> {
 
 /** Brings the rounds of the given challenges up to date (one query when nothing is missing). */
 export async function syncRounds(list: readonly RoundsChallenge[], now: Date = new Date()): Promise<void> {
-  const active = list.filter((challenge) => challenge.status === "active");
+  // A list without rounds ("Öneri kutusu") never gets one, not even an indefinite list's first turn.
+  const active = list.filter((challenge) => challenge.status === "active" && !isRoundless(challenge.strategy));
   if (active.length === 0) return;
 
   const maxRows = await db
@@ -155,6 +157,7 @@ export async function syncRounds(list: readonly RoundsChallenge[], now: Date = n
 
 /** The round suggestions currently go into, or null (not started, ended, or between turns). */
 export async function getCurrentRound(challenge: RoundsChallenge, now: Date = new Date()): Promise<RoundRow | null> {
+  if (isRoundless(challenge.strategy)) return null;
   const today = todayIn(challenge.timezone, now);
   const cadence = cadenceOf(challenge);
 

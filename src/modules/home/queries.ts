@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, getTableColumns, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { challengeParticipants, challenges, entries, entryProgress, groups, workflowStates } from "@/db/schema";
 import { qualified } from "@/db/sql";
@@ -7,6 +7,7 @@ import { listParticipants } from "@/modules/challenges/context";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { defaultSlot, loadSlotOptions, planningRules, type SlotOption } from "@/modules/challenges/planning";
 import { syncRounds } from "@/modules/challenges/rounds";
+import { ROUNDLESS_KEYS } from "@/modules/challenges/domain/strategies";
 import { getSuggestionState } from "@/modules/challenges/suggestions";
 import { loadSharedListSummaries } from "@/modules/challenges/summaries";
 import { daysLeft, daysUntil, endedAgo, startsIn } from "@/modules/challenges/timeline";
@@ -94,13 +95,15 @@ export async function getHome(userId: string) {
       12,
     ),
     // Items the group took on (in a round, or "Tur dışı": no round) that are meant for the user and
-    // not finished by them ("Bana atananlar").
+    // not finished by them ("Bana atananlar"). What someone accepted from a box stays in the box: it has
+    // no time, so it would only crowd the page.
     loadEntryCards(
       userId,
       and(
         inMyGroups,
         eq(challenges.status, "active"),
         eq(workflowStates.category, "active"),
+        notInArray(challenges.strategy, ROUNDLESS_KEYS),
         or(
           eq(entries.suggestedFor, userId),
           // group-wide entries of challenges the user takes part in

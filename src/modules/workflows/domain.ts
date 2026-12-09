@@ -62,7 +62,8 @@ export function stateKeys(labels: readonly string[]): string[] {
 /**
  * Who may move an entry to another state. A personal suggestion that is still pending is
  * answered by its recipient; its author may only withdraw it. Everything else is open to
- * the challenge's participants (and group admins), because friends trust each other.
+ * the challenge's participants (and group admins), because friends trust each other, except a
+ * box's suggestion, which stays the business of the two people it is between.
  */
 export function canChangeState(input: {
   actorId: string;
@@ -72,8 +73,11 @@ export function canChangeState(input: {
   targetCategory: StateCategory;
   isParticipant: boolean;
   isGroupAdmin: boolean;
+  /** A box's suggestion (no rounds): it stays between the two people, once answered too. */
+  between?: boolean;
 }): boolean {
   if (input.isGroupAdmin) return true;
+  if (input.between && input.actorId !== input.suggestedBy && input.actorId !== input.suggestedFor) return false;
   if (input.suggestedFor && input.currentCategory === "pending") {
     if (input.actorId === input.suggestedFor) return true;
     if (input.actorId === input.suggestedBy) return input.targetCategory === "dropped";

@@ -95,6 +95,20 @@ describe("planSettingsChange", () => {
     expect(levels(plan({ workflowId: "club" }, empty))).toEqual(["free"]);
   });
 
+  it("never turns a list with rounds into a box, or a box into one, even when empty", () => {
+    const empty = { entryCount: 0, rounds: [], lastFilledRound: null, typeCounts: {} };
+    expect(plan({ strategy: "box", strategyConfig: {} }, empty)).toEqual([
+      { field: "liste türü", level: "blocked", message: "Turlu bir liste öneri kutusuna çevrilemez." },
+    ]);
+    const box: ChallengeSettings = { ...auteur, cadenceUnit: "none", cadenceInterval: 1, endsOn: null, strategy: "box", strategyConfig: {} };
+    const fromBox = (after: Partial<ChallengeSettings>) =>
+      planSettingsChange(box, { ...box, ...after }, { ...facts, ...empty }, getStrategy((after.strategy ?? "box") as string));
+    expect(levels(fromBox({ strategy: "joint", strategyConfig: { itemsPerRound: 1 } }))).toEqual(["blocked"]);
+    expect(fromBox({ cadenceUnit: "month" })).toEqual([{ field: "zaman", level: "blocked", message: "Öneri kutusunda tur ve tarih yok." }]);
+    expect(levels(fromBox({ endsOn: "2026-12-31" }))).toEqual(["blocked"]);
+    expect(levels(fromBox({ title: "Kutu", participants: ["kaan", "ayse", "deniz"] }))).toEqual(["free", "free"]);
+  });
+
   it("asks before someone leaves, never lets the list go empty", () => {
     expect(plan({ participants: ["kaan", "ayse", "deniz"] })).toEqual([
       { field: "katılımcılar", level: "free", message: "Deniz listeye katılır." },

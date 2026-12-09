@@ -68,7 +68,7 @@ erDiagram
     int cadence_interval
     date starts_on
     date ends_on "boş = süresiz"
-    text strategy "joint, rotation, open, pool, ..."
+    text strategy "joint, rotation, open, pool, box, ..."
     jsonb strategy_config
     uuid workflow_id FK
     enum status "active, paused, archived"
@@ -284,7 +284,7 @@ erDiagram
 - **workflow_states:** sıralı adımlar. `category` motorun anladığı tek şey; `label` ve `color` tamamen serbest.
 
 ### Ortak liste motoru
-- **challenges:** davranış tamamen veriyle tanımlı: sıklık (`cadence_unit` × `cadence_interval`, `starts_on`, `ends_on`), kural (`strategy` + `strategy_config`), akış (`workflow_id`) ve izin verilen türler (`media_types`). `starts_on` geçmişte olabilir (geçmiş turlar sonradan doldurulur).
+- **challenges:** davranış tamamen veriyle tanımlı: sıklık (`cadence_unit` × `cadence_interval`, `starts_on`, `ends_on`), kural (`strategy` + `strategy_config`), akış (`workflow_id`) ve izin verilen türler (`media_types`). `starts_on` geçmişte olabilir (geçmiş turlar sonradan doldurulur). Öneri kutusu (`strategy = 'box'`) turu olmayan listedir: `cadence_unit = 'none'`, `starts_on` oluşturulduğu gün, `ends_on` boş, hiç `rounds` satırı yok; ögeleri `suggested_for`'daki tek kişiye önerilir (bkz. [ARCHITECTURE.md §3.10](ARCHITECTURE.md#310-öneri-kutusu)).
 - **challenge_participants:** grup üyelerinin hepsi her listeye katılmak zorunda değil. `position` rotasyon sırası; ayrılan kişi `is_active = false` olur, geçmişi korunur.
 - **rounds:** periyotlar ihtiyaç anında üretilip saklanıyor (bkz. [ARCHITECTURE.md §3.2](ARCHITECTURE.md#32-turlar-cron-yerine-tembel-üretim)). Planlama gelecek bir turu önceden oluşturabilir; turlar her zaman 0'dan boşluksuz ilerler. Süresiz listelerde `ends_on` boş ve tur elle kapatılıyor (`closed_at`).
 - **round_assignments:** kuralın `planRound()` çıktısı ("Kaan → Ayşe", ya da "Ayşe → tüm grup"). Saklandığı için katılımcılar değişse de geçmiş turlar doğru kalıyor.

@@ -20,6 +20,11 @@ describe("describeActivity", () => {
     ).toBe("“Dune” yeniden «Kabul Edildi» oldu");
   });
 
+  it("says when the person a suggestion was put to answers it", () => {
+    expect(describeActivity("entry.state_changed", { title: "Dune", to: "Kabul Edildi", answer: "accept" })).toBe("“Dune” önerisini kabul etti");
+    expect(describeActivity("entry.state_changed", { title: "Dune", to: "Reddedildi", answer: "reject" })).toBe("“Dune” önerisini reddetti");
+  });
+
   it("phrases pool draws by who triggered them", () => {
     expect(describeActivity("entry.selected", { title: "Dune", method: "votes" }, false)).toBe("“Dune” havuzdan seçildi");
     expect(describeActivity("entry.selected", { title: "Dune", method: "votes" }, true)).toBe("havuzdan “Dune” ögesini çekti");

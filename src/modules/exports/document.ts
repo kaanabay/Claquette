@@ -4,7 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { formatTitle, nativeTitle, splitTitle, type Titled } from "@/modules/media/titles";
 
 export type ExportItem = {
-  /** Shared lists: the round ("Kasım 2026"), "Öneri" or "Havuz". Personal lists: null. */
+  /** Shared lists: the round ("Kasım 2026"), "Öneri" or "Havuz"; a box: "Kaan → Ayşe". Personal lists: null. */
   group: string | null;
   rank: number | null;
   /** The Turkish title, the original and its Latin stand-in (see media/titles.ts). */
@@ -32,7 +32,14 @@ export type ExportItem = {
   addedAt: Date;
 };
 
-export type ExportDoc = { kind: "list" | "challenge"; title: string; subtitle: string; items: ExportItem[] };
+export type ExportDoc = {
+  kind: "list" | "challenge";
+  title: string;
+  subtitle: string;
+  /** What the items' `group` column is called; "Tur" when not given. */
+  groupColumn?: string;
+  items: ExportItem[];
+};
 
 export const EXPORT_FORMATS = ["xlsx", "csv", "txt"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
@@ -70,7 +77,7 @@ export function toTable(doc: ExportDoc): { columns: string[]; rows: Cell[][] } {
   }
   return {
     columns: [
-      "Tur",
+      doc.groupColumn ?? "Tur",
       ...NAME_COLUMNS,
       "Yıl",
       "Yaratıcılar",

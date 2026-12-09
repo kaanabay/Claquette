@@ -16,8 +16,11 @@ import type { EntryCard as EntryCardData } from "../queries";
 import { listPeople, type TrackingPerson } from "../tracking";
 import { ProgressToggle } from "./progress-toggle";
 
-/** "İzlemeyeceğim" sits on the card where things tend to linger: "Tur dışı" items and rounds that are over. */
-const canSkipFromCard = (card: EntryCardData) => card.offRound || card.tracking?.overdue === true;
+/**
+ * "İzlemeyeceğim" sits on the card where things tend to linger: "Tur dışı" items, a box's accepted
+ * suggestions and rounds that are over.
+ */
+const canSkipFromCard = (card: EntryCardData) => card.offRound || card.box || card.tracking?.overdue === true;
 
 export function EntryCard({
   card,
