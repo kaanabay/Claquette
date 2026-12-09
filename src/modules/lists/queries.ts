@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull, isNull, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, isNull, lte, ne, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -28,6 +28,8 @@ import {
   addTargetsOf,
   canViewList,
   describeItemCounts,
+  orderLists,
+  type ListsOrder,
   type ListVisibility,
   type Viewer,
 } from "./domain";
@@ -97,24 +99,36 @@ function visibleTo(viewer: Viewer) {
   return viewer === "contact" ? ne(lists.visibility, "private") : eq(lists.visibility, "public");
 }
 
+/** How the person orders their lists ("Listelerim"). */
+export async function getListsOrder(userId: string): Promise<ListsOrder> {
+  const [row] = await db.select({ order: users.listsOrder }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.order ?? "updated";
+}
+
 /**
- * A person's personal lists, newest change first and archived ones last; `visibleTo` for someone
+ * A person's personal lists in their order (`orderLists`), archived ones last; `visibleTo` for someone
  * else looking (a profile).
  */
 export async function listMyLists(userId: string, options: { visibleTo?: Viewer } = {}) {
-  const rows = await db
-    .select({
-      id: lists.id,
-      title: lists.title,
-      description: lists.description,
-      visibility: lists.visibility,
-      isRanked: lists.isRanked,
-      archivedAt: lists.archivedAt,
-      updatedAt: lists.updatedAt,
-    })
-    .from(lists)
-    .where(and(eq(lists.ownerId, userId), visibleTo(options.visibleTo ?? "owner")))
-    .orderBy(asc(isNotNull(lists.archivedAt)), desc(lists.updatedAt));
+  const [found, order] = await Promise.all([
+    db
+      .select({
+        id: lists.id,
+        title: lists.title,
+        description: lists.description,
+        visibility: lists.visibility,
+        isRanked: lists.isRanked,
+        archivedAt: lists.archivedAt,
+        position: lists.position,
+        createdAt: lists.createdAt,
+        updatedAt: lists.updatedAt,
+      })
+      .from(lists)
+      .where(and(eq(lists.ownerId, userId), visibleTo(options.visibleTo ?? "owner"))),
+    getListsOrder(userId),
+  ]);
+  const ordered = orderLists(found, order);
+  const rows = [...ordered.filter((row) => row.archivedAt === null), ...ordered.filter((row) => row.archivedAt !== null)];
   const stats = await loadListStats(rows.map((row) => row.id));
   return rows.map((row) => {
     const types = stats.types.get(row.id) ?? [];
@@ -460,17 +474,28 @@ async function listShareTargets(userId: string) {
 }
 
 /**
- * "Listeme ekle": the person's lists outside the archive, newest change first, and which of them hold
+ * "Listeme ekle": the person's lists outside the archive, in their order, and which of them hold
  * the catalog item already (a list holds an item at most once); archived ones are only counted.
  */
 export async function listAddTargets(userId: string, mediaItemId: string) {
-  const rows = await db
-    .select({ id: lists.id, title: lists.title, archivedAt: lists.archivedAt, itemId: listItems.id })
-    .from(lists)
-    .leftJoin(listItems, and(eq(listItems.listId, lists.id), eq(listItems.mediaItemId, mediaItemId)))
-    .where(eq(lists.ownerId, userId))
-    .orderBy(desc(lists.updatedAt), asc(lists.title));
-  return addTargetsOf(rows.map((row) => ({ id: row.id, title: row.title, archived: row.archivedAt !== null, itemId: row.itemId })));
+  const [rows, order] = await Promise.all([
+    db
+      .select({
+        id: lists.id,
+        title: lists.title,
+        archivedAt: lists.archivedAt,
+        position: lists.position,
+        createdAt: lists.createdAt,
+        updatedAt: lists.updatedAt,
+        itemId: listItems.id,
+      })
+      .from(lists)
+      .leftJoin(listItems, and(eq(listItems.listId, lists.id), eq(listItems.mediaItemId, mediaItemId)))
+      .where(eq(lists.ownerId, userId)),
+    getListsOrder(userId),
+  ]);
+  // In the order of "Listelerim".
+  return addTargetsOf(orderLists(rows, order).map((row) => ({ id: row.id, title: row.title, archived: row.archivedAt !== null, itemId: row.itemId })));
 }
 
 /**

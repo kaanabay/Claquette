@@ -1,9 +1,13 @@
-import { bigint, boolean, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns";
 
 // Tables owned by Better Auth (see src/modules/auth/auth.ts, `usePlural: true`).
 // Property names must match Better Auth's field names; column names are snake_case.
 // Better Auth validates this shape at startup and logs a clear error if a field is missing.
+
+// How "Listelerim" orders the person's lists (and so their profile and the "Listeme ekle" menu): newest
+// change first, by hand (lists.position), newest made first, or by title.
+export const listsOrder = pgEnum("lists_order", ["updated", "manual", "created", "title"]);
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -14,6 +18,8 @@ export const users = pgTable("users", {
   username: text("username").unique(),
   /** "Nerede izlenir": the country the person chose (ISO 3166-1, "DE"); empty = guessed per request. */
   country: text("country"),
+  /** How "Listelerim" orders their lists. */
+  listsOrder: listsOrder("lists_order").notNull().default("updated"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

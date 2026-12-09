@@ -33,6 +33,9 @@ export const lists = pgTable(
     // What the owner does with an item they mark finished ("İzledim") here, when they asked the list to
     // remember: true = take it off the list, false = keep it. Null = not remembered (the dialog keeps it).
     removeWhenFinished: boolean("remove_when_finished"),
+    // The owner's hand-made order of their lists ("Listelerim", ordered by hand): smaller first. Empty for a
+    // list made since the order was last saved: such lists come first, newest first.
+    position: integer("position"),
     // A list an import made (a Letterboxd watchlist, a Goodreads shelf): the import that made it ("Geri al"
     // deletes it) and the source's name for it ("letterboxd:watchlist"), so the same file adds to it.
     importId: uuid("import_id").references(() => imports.id, { onDelete: "set null" }),

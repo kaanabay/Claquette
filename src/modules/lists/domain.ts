@@ -20,6 +20,42 @@ export function canViewList(visibility: ListVisibility, viewer: Viewer): boolean
   return viewer === "owner" || visibility === "public" || (visibility === "contacts" && viewer === "contact");
 }
 
+/** How "Listelerim" orders the lists (the person's choice, also their profile's and the "Listeme ekle" menu's). */
+export const LISTS_ORDERS = ["updated", "manual", "created", "title"] as const;
+export type ListsOrder = (typeof LISTS_ORDERS)[number];
+export const LISTS_ORDER_LABEL: Record<ListsOrder, string> = {
+  updated: "Son değişen önce",
+  manual: "Elle (sürükle-bırak)",
+  created: "Yeni açılan önce",
+  title: "Başlık (A–Z)",
+};
+
+const listTitles = new Intl.Collator("tr", { sensitivity: "base", numeric: true });
+
+/**
+ * Lists in the person's order. By hand: their saved places, lists made since first (newest first). Ties
+ * (and titles) go by name, in Turkish.
+ */
+export function orderLists<T extends { title: string; position: number | null; createdAt: Date; updatedAt: Date }>(
+  rows: readonly T[],
+  order: ListsOrder,
+): T[] {
+  const byTitle = (a: T, b: T) => listTitles.compare(a.title, b.title);
+  const compare: Record<ListsOrder, (a: T, b: T) => number> = {
+    updated: (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || byTitle(a, b),
+    created: (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || byTitle(a, b),
+    title: byTitle,
+    manual: (a, b) => {
+      if (a.position === null || b.position === null) {
+        if (a.position !== b.position) return a.position === null ? -1 : 1;
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      }
+      return a.position - b.position || byTitle(a, b);
+    },
+  };
+  return [...rows].sort(compare[order]);
+}
+
 /** A reorder request must name exactly the list's items, each once. */
 export function isSameItemSet(current: readonly string[], requested: readonly string[]): boolean {
   if (current.length !== requested.length || new Set(requested).size !== requested.length) return false;
@@ -61,8 +97,8 @@ export function describeItemCounts(counts: readonly { mediaType: string; total: 
 export type ListTarget = { id: string; title: string; itemId: string | null };
 
 /**
- * "Listeme ekle" offers the person's lists outside the archive, in the order given (newest change
- * first); archived ones stay out, so many old lists don't swell the menu, and are only counted.
+ * "Listeme ekle" offers the person's lists outside the archive, in the order given (the person's
+ * order of "Listelerim"); archived ones stay out, so many old lists don't swell the menu, and are only counted.
  */
 export function addTargetsOf(rows: readonly { id: string; title: string; archived: boolean; itemId: string | null }[]): {
   lists: ListTarget[];

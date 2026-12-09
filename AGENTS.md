@@ -75,8 +75,8 @@ Rules that keep this codebase working:
   form that stays open announces with `announceAdded`: it lights up the new rows where they are and never scrolls.
 - Wherever an item shows, the viewer can put it on one of their lists ("Listeme ekle"): `EntryCard` offers it
   itself, other item markup ends its row with `AddToListMenu` (`src/modules/lists/components/add-to-list.tsx`,
-  given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out) come
-  from `/api/lists/targets` each time the menu opens; pages load nothing for the menu. "Yeni liste" at its end makes a
+  given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out, in the
+  person's "Listelerim" order) come from `/api/lists/targets` each time the menu opens; pages load nothing for the menu. "Yeni liste" at its end makes a
   private, unranked list holding the item (`createListWithItemAction`); its "Geri al" deletes the list if left empty.
   The trigger is marked when the viewer's lists hold the item (`holding`): pages load it with their items in one query
   (`loadListsHolding`; `EntryCard.onMyLists` comes with the cards), never per item.
@@ -110,6 +110,9 @@ Rules that keep this codebase working:
 - Profiles (`/people/<userId>`, `src/modules/people`) open to whoever shares a group with the person (`canViewProfile`)
   and show only what happened in the viewer's own groups (the site admin: every group); anyone else gets a 404, as if
   the person didn't exist. Link people with `PersonLink` / `profileHref`.
+- "Listelerim" is in the person's order (`users.lists_order`, `orderLists`; the profile and "Listeme ekle" follow it).
+  By hand, places are `lists.position`, written in one statement that leaves `updated_at` alone; a list without a
+  place comes first.
 - Notifications (`src/modules/notifications`) are the activity log read per person: nothing is copied per user, only
   what they read (`notification_state.read_before`, `notification_reads`). A new activity type notifies the group's
   members and the list's participants unless `isNotifiable` says otherwise; the bell asks `/api/notifications`.

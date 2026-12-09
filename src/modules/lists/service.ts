@@ -1,14 +1,14 @@
 import "server-only";
-import { and, count, eq, max, sql } from "drizzle-orm";
+import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { db, type Executor, type Transaction } from "@/db";
-import { diaryEntries, listItems, lists, mediaItems } from "@/db/schema";
+import { diaryEntries, listItems, lists, mediaItems, users } from "@/db/schema";
 import { AppError, type BatchResult } from "@/lib/action-state";
 import { isUuid } from "@/lib/utils";
 import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
 import { titleColumns } from "@/modules/media/columns";
 import { formatTitle } from "@/modules/media/titles";
 import type { SortKey } from "@/modules/media/sort";
-import { isSameItemSet, MAX_LIST_ITEMS, type ListVisibility } from "./domain";
+import { isSameItemSet, MAX_LIST_ITEMS, orderLists, type ListsOrder, type ListVisibility } from "./domain";
 import { isRewatch, type DiarySnapshot } from "@/modules/diary/domain";
 import { entriesFor, restoreDiaryEntries, snapshotOf } from "@/modules/diary/service";
 import { rememberedChoice } from "./finishes";
@@ -350,5 +350,59 @@ export async function reorderListItems(userId: string, listId: string, orderedId
       where li.id = v.id and li.list_id = ${listId}::uuid
     `);
     await touch(tx, listId);
+  });
+}
+
+/**
+ * Saves the places of the person's lists, in this order. Raw SQL: a list's place is not a change to the
+ * list ("Son değişen" stays as it was).
+ */
+async function writePositions(tx: Transaction, userId: string, orderedIds: readonly string[]) {
+  if (orderedIds.length === 0) return;
+  const rows = sql.join(
+    orderedIds.map((id, position) => sql`(${id}::uuid, ${position}::int)`),
+    sql`, `,
+  );
+  await tx.execute(sql`
+    update lists as l set position = v.position
+    from (values ${rows}) as v(id, position)
+    where l.id = v.id and l.owner_id = ${userId}
+  `);
+}
+
+/**
+ * How "Listelerim" orders the person's lists. Ordering by hand for the first time keeps the lists where
+ * they were shown until then.
+ */
+export async function setListsOrder(userId: string, order: ListsOrder): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [user] = await tx.select({ order: users.listsOrder }).from(users).where(eq(users.id, userId)).for("update");
+    if (!user) throw new AppError("Hesap bulunamadı.");
+    if (order === "manual" && user.order !== "manual") {
+      const rows = await tx
+        .select({ id: lists.id, title: lists.title, position: lists.position, createdAt: lists.createdAt, updatedAt: lists.updatedAt })
+        .from(lists)
+        .where(eq(lists.ownerId, userId));
+      if (rows.every((row) => row.position === null)) {
+        await writePositions(tx, userId, orderLists(rows, user.order).map((row) => row.id));
+      }
+    }
+    await tx.update(users).set({ listsOrder: order }).where(eq(users.id, userId));
+  });
+}
+
+/** The lists outside the archive, dragged into this order (it becomes the person's order). */
+export async function reorderLists(userId: string, orderedIds: string[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    const current = await tx
+      .select({ id: lists.id })
+      .from(lists)
+      .where(and(eq(lists.ownerId, userId), isNull(lists.archivedAt)));
+    if (!isSameItemSet(current.map((row) => row.id), orderedIds)) {
+      throw new AppError("Listelerin bu sırada değişmiş. Sayfayı yenileyip tekrar dene.");
+    }
+    await writePositions(tx, userId, orderedIds);
+    await tx.update(users).set({ listsOrder: "manual" }).where(eq(users.id, userId));
   });
 }

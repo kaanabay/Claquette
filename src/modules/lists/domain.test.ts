@@ -6,6 +6,7 @@ import {
   describeItemCounts,
   holdingNote,
   isSameItemSet,
+  orderLists,
   newListNotice,
   noTargetsNote,
 } from "./domain";
@@ -22,6 +23,38 @@ describe("canViewList", () => {
     expect(canViewList("contacts", "owner")).toBe(true);
     expect(canViewList("contacts", "contact")).toBe(true);
     expect(canViewList("contacts", "anyone")).toBe(false);
+  });
+});
+
+describe("orderLists", () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 0, n));
+  const rows = [
+    { title: "Top 10", position: 1, createdAt: day(1), updatedAt: day(9) },
+    { title: "izlenecekler", position: 0, createdAt: day(2), updatedAt: day(3) },
+    { title: "Top 2", position: null, createdAt: day(5), updatedAt: day(5) },
+    { title: "Çocukluk", position: null, createdAt: day(7), updatedAt: day(4) },
+  ];
+  const titles = (order: Parameters<typeof orderLists>[1]) => orderLists(rows, order).map((row) => row.title);
+
+  it("orders by last change, newest first", () => {
+    expect(titles("updated")).toEqual(["Top 10", "Top 2", "Çocukluk", "izlenecekler"]);
+  });
+
+  it("orders by creation, newest first", () => {
+    expect(titles("created")).toEqual(["Çocukluk", "Top 2", "izlenecekler", "Top 10"]);
+  });
+
+  it("orders titles in Turkish, numbers by value", () => {
+    expect(titles("title")).toEqual(["Çocukluk", "izlenecekler", "Top 2", "Top 10"]);
+  });
+
+  it("puts lists without a place first (newest first), then the saved places", () => {
+    expect(titles("manual")).toEqual(["Çocukluk", "Top 2", "izlenecekler", "Top 10"]);
+  });
+
+  it("does not change the rows it is given", () => {
+    orderLists(rows, "title");
+    expect(rows[0]!.title).toBe("Top 10");
   });
 });
 

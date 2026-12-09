@@ -10,7 +10,8 @@ import { requireUser } from "@/modules/auth/session";
 import { ListCard } from "@/modules/lists/components/list-card";
 import { RandomPick } from "@/modules/lists/components/random-pick";
 import { CreateListForm } from "@/modules/lists/components/list-forms";
-import { listMyLists, type ListSummary } from "@/modules/lists/queries";
+import { ListsBoard, ListsOrderSelect } from "@/modules/lists/components/lists-board";
+import { getListsOrder, listMyLists, type ListSummary } from "@/modules/lists/queries";
 
 export const metadata: Metadata = { title: "Listelerim" };
 
@@ -24,7 +25,7 @@ export default function MyListsPage() {
 
 async function MyLists() {
   const user = await requireUser();
-  const lists = await listMyLists(user.id);
+  const [lists, order] = await Promise.all([listMyLists(user.id), getListsOrder(user.id)]);
   const current = lists.filter((list) => list.archivedAt === null);
   const archived = lists.filter((list) => list.archivedAt !== null);
   const keys = (rows: ListSummary[]) => rows.map((list) => list.filterKey);
@@ -42,7 +43,14 @@ async function MyLists() {
         <ItemFilterProvider>
           <div className="flex min-w-0 flex-col gap-8">
             <section className="min-w-0">
-              <SectionTitle action={current.some((list) => list.itemCount > 0) ? <RandomPick /> : null}>
+              <SectionTitle
+                action={
+                  <div className="flex min-w-0 items-center gap-2">
+                    {current.length > 1 ? <ListsOrderSelect value={order} /> : null}
+                    {current.some((list) => list.itemCount > 0) ? <RandomPick /> : null}
+                  </div>
+                }
+              >
                 Listeler{" "}
                 <span className="font-normal text-muted-foreground">
                   (<FilteredCount items={keys(current)} />)
@@ -51,11 +59,7 @@ async function MyLists() {
               <ItemFilterBar items={keys(lists)} types={countTypes(lists)} className="mb-3" />
               {current.length > 0 ? (
                 <>
-                  <ShowMore initial={12} items={keys(current)} className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {current.map((list) => (
-                      <ListCard key={list.id} list={list} />
-                    ))}
-                  </ShowMore>
+                  <ListsBoard lists={current} order={order} />
                   <FilterEmpty items={keys(current)} message="Buna uyan liste yok." />
                 </>
               ) : (

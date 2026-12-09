@@ -10,7 +10,7 @@ import { fromDayValue } from "@/lib/short-date";
 import { readMediaToAdd } from "@/modules/media/input";
 import { isSortKey, type SortKey } from "@/modules/media/sort";
 import { diarySnapshotSchema } from "@/modules/diary/domain";
-import { LIST_VISIBILITIES, MAX_LIST_ITEMS } from "./domain";
+import { LIST_VISIBILITIES, LISTS_ORDERS, MAX_LIST_ITEMS } from "./domain";
 import { finishedNotice } from "./finishes";
 import {
   addListItem,
@@ -23,8 +23,10 @@ import {
   type RemovedListItem,
   removeListItem,
   reorderListItems,
+  reorderLists,
   restoreListItem,
   setListArchived,
+  setListsOrder,
   undoFinish,
   undoNewList,
   unfinish,
@@ -339,6 +341,37 @@ export async function setListSortAction(listId: string, sort: SortKey): Promise<
 }
 
 const reorderSchema = z.object({ listId: z.uuid(), itemIds: z.array(z.uuid()).max(MAX_LIST_ITEMS) });
+
+const listsOrderSchema = z.enum(LISTS_ORDERS);
+const listsReorderSchema = z.array(z.uuid()).max(1000);
+
+/** The order of "Listelerim" (and of the "Listeme ekle" menu), picked from the page's sort menu. */
+export async function setListsOrderAction(order: string): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = listsOrderSchema.safeParse(order);
+  if (!parsed.success) return { error: "Sıralama kaydedilemedi." };
+  try {
+    await setListsOrder(user.id, parsed.data);
+  } catch (error) {
+    return toActionState(error);
+  }
+  refresh();
+  return undefined;
+}
+
+/** Called directly when a list is dragged to a new place on "Listelerim"; the order becomes manual. */
+export async function reorderListsAction(listIds: string[]): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = listsReorderSchema.safeParse(listIds);
+  if (!parsed.success) return { error: "Sıralama kaydedilemedi." };
+  try {
+    await reorderLists(user.id, parsed.data);
+  } catch (error) {
+    return toActionState(error);
+  }
+  refresh();
+  return undefined;
+}
 
 /** Called directly (not from a form) when an item is dragged to a new place. */
 export async function reorderListItemsAction(listId: string, itemIds: string[]): Promise<ActionState> {
