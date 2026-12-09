@@ -31,7 +31,7 @@ async function People() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Kişiler</h1>
         <p className="mt-1 text-muted-foreground">
-          Gruplarında birlikte olduğun kişiler. Birinin profilinde ortak gruplarınızda yaptıklarını, şu an neyle meşgul olduğunu ve herkese
+          Gruplarında birlikte olduğun kişiler. Birinin profilinde ortak gruplarınızda yaptıklarını, şu an neyle meşgul olduğunu ve sana
           açık listelerini görürsün.
         </p>
       </div>

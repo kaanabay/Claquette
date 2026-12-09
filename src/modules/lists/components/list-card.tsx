@@ -1,8 +1,9 @@
-import { Globe, ListOrdered, Lock } from "lucide-react";
+import { Globe, ListOrdered, Lock, Users } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { MediaCover } from "@/modules/media/components/media-cover";
+import { VISIBILITY_LABEL, type ListVisibility } from "../domain";
 import type { ListCover, ListSummary } from "../queries";
 
 /** A personal list at a glance: its covers, what is in it, and who can see it. No dates, no statuses. */
@@ -30,14 +31,24 @@ export function ListCard({ list }: { list: ListSummary }) {
   );
 }
 
-export function VisibilityBadge({ visibility }: { visibility: "private" | "public" }) {
-  return visibility === "public" ? (
-    <Badge tone="emerald">
-      <Globe /> Herkese açık
-    </Badge>
-  ) : (
+export function VisibilityBadge({ visibility }: { visibility: ListVisibility }) {
+  if (visibility === "public") {
+    return (
+      <Badge tone="emerald">
+        <Globe /> {VISIBILITY_LABEL.public}
+      </Badge>
+    );
+  }
+  if (visibility === "contacts") {
+    return (
+      <Badge tone="sky" title="Seninle aynı grupta olanlar görür">
+        <Users /> {VISIBILITY_LABEL.contacts}
+      </Badge>
+    );
+  }
+  return (
     <Badge>
-      <Lock /> Gizli
+      <Lock /> {VISIBILITY_LABEL.private}
     </Badge>
   );
 }

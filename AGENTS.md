@@ -63,7 +63,10 @@ Rules that keep this codebase working:
   Rounds must stay contiguous from index 0 (use `createRoundsThrough`), and the current round is found by
   date (`getCurrentRound`), never as "the latest row".
 - Only `/lists/<uuid>` bypasses the proxy (public personal lists); such pages use `getCurrentUser()` and
-  `canViewList`, and private lists must look exactly like missing ones.
+  `canViewList(visibility, viewer)`, and a list not open to the viewer must look exactly like a missing one. A personal
+  list is private, "Kişilerim" (`contacts`: people sharing a group with the owner, signed in) or public; the viewer is
+  `owner`, `contact` or `anyone` (`viewerOf`, `profileAccess`; the site admin outside the owner's groups is `anyone`).
+  Anything shown from a list (diary marks, profile lists) asks the same rule.
 - A page reused with different search params keeps its client state: key forms by those params (the URL's,
   not data derived from them, or a `refresh()` remounts the form and drops its action state).
 - Forms that add media hold the picks with `useBasket` + `MediaPicker` and read them with `readMediaToAdd`;
@@ -121,7 +124,7 @@ Rules that keep this codebase working:
   theirs holding the item and stays after the item leaves the list; watching again is another row ("Yeniden"). The
   diary (`/diary`) also takes items on no list. Shared lists keep their own progress (`entry_progress`); whatever says
   "finished" reads both (`itemFinish`, `loadFinishedShelf`, `loadDiary`, `src/modules/lists/finishes.ts`). Others see
-  a diary row only if its list is public now, or it has no list and isn't kept private (`entryIsVisible`).
+  a diary row only if its list is open to them now, or it has no list and isn't kept private (`entryIsVisible`).
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
   (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)
   sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).

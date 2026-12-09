@@ -119,7 +119,7 @@ function EditForm({ entry, headingId, close }: { entry: EditableEntry; headingId
       </label>
       {entry.listTitle ? (
         <p className="text-xs text-muted-foreground">
-          “{entry.listTitle}” listesinde işaretlendi: listen herkese açıksa gruplarındaki kişiler görür, gizliyse yalnız sen.
+          “{entry.listTitle}” listesinde işaretlendi: listen gizli değilse gruplarındaki kişiler görür, gizliyse yalnız sen.
         </p>
       ) : (
         <label className="flex items-start gap-2.5 text-sm">

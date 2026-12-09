@@ -1,5 +1,6 @@
 // "Verilerimi indir": everything of a user in one ZIP. Pure; account.ts loads the data.
 import { strToU8, zipSync } from "fflate";
+import { VISIBILITY_LABEL, type ListVisibility } from "@/modules/lists/domain";
 import {
   type Cell,
   type ExportDoc,
@@ -40,7 +41,7 @@ export type AccountData = {
     country: string | null;
     phoneNotifications: { activity: boolean; reminders: boolean; devices: { label: string; addedAt: Date }[] };
   };
-  personalLists: { doc: ExportDoc; visibility: "private" | "public" }[];
+  personalLists: { doc: ExportDoc; visibility: ListVisibility }[];
   groups: {
     name: string;
     lists: ExportDoc[];
@@ -110,7 +111,7 @@ export function buildAccountArchive(data: AccountData): Uint8Array {
   const contents: Cell[][] = [];
   const listSheets: Sheet[] = [];
   for (const { doc, visibility } of data.personalLists) {
-    contents.push([doc.title, visibility === "public" ? "Kişisel liste (herkese açık)" : "Kişisel liste (gizli)", null, doc.items.length]);
+    contents.push([doc.title, `Kişisel liste (${VISIBILITY_LABEL[visibility].toLocaleLowerCase("tr")})`, null, doc.items.length]);
     listSheets.push({ name: doc.title, ...toTable(doc) });
     const path = pathFor("kisisel-listeler/", doc.title);
     add(`${path}.csv`, toCsv(doc));

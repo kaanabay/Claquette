@@ -6,8 +6,9 @@ import { imports } from "./imports";
 import { mediaItems } from "./media";
 
 // Personal lists ("Listelerim"): a watchlist, a year-end top 10… No rounds, rules or statuses;
-// just an ordered collection that its owner can keep private or share by link.
-export const listVisibility = pgEnum("list_visibility", ["private", "public"]);
+// just an ordered collection that its owner keeps private, shows the people in their groups
+// ("kişilerim", signed in) or shares by link with anyone.
+export const listVisibility = pgEnum("list_visibility", ["private", "contacts", "public"]);
 // How the list is shown by default: its manual order, by date (a "watched" diary), title or year.
 export const listSort = pgEnum("list_sort", ["manual", "newest", "oldest", "title", "year"]);
 
@@ -20,7 +21,8 @@ export const lists = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description"),
-    // private = only the owner; public = anyone with the link, no login needed.
+    // private = only the owner; contacts = people sharing a group with the owner, signed in; public = anyone
+    // with the link, no login needed.
     visibility: listVisibility("visibility").notNull().default("private"),
     // Ranked lists show their order as numbers (Top 10); every list keeps a manual order.
     isRanked: boolean("is_ranked").notNull().default(false),

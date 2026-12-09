@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull, isNull, lte, ne, notInArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   challengeParticipants,
@@ -23,7 +24,13 @@ import { titleColumns } from "@/modules/media/columns";
 import { describeExisting } from "@/modules/media/keys";
 import { type SortKey, sortRows } from "@/modules/media/sort";
 import type { CatalogPick } from "@/modules/media/types";
-import { addTargetsOf, canViewList, describeItemCounts } from "./domain";
+import {
+  addTargetsOf,
+  canViewList,
+  describeItemCounts,
+  type ListVisibility,
+  type Viewer,
+} from "./domain";
 import { itemFinish, latestFinishes, type ItemFinish } from "./finishes";
 import type { PickCandidate } from "./random-pick";
 
@@ -84,11 +91,17 @@ async function loadListStats(listIds: string[]) {
   return { labels, totals, types, covers };
 }
 
+/** Which visibilities a viewer may see (`canViewList`), as a filter. */
+function visibleTo(viewer: Viewer) {
+  if (viewer === "owner") return undefined;
+  return viewer === "contact" ? ne(lists.visibility, "private") : eq(lists.visibility, "public");
+}
+
 /**
- * A person's personal lists, newest change first and archived ones last; `publicOnly` for someone
+ * A person's personal lists, newest change first and archived ones last; `visibleTo` for someone
  * else looking (a profile).
  */
-export async function listMyLists(userId: string, options: { publicOnly?: boolean } = {}) {
+export async function listMyLists(userId: string, options: { visibleTo?: Viewer } = {}) {
   const rows = await db
     .select({
       id: lists.id,
@@ -100,7 +113,7 @@ export async function listMyLists(userId: string, options: { publicOnly?: boolea
       updatedAt: lists.updatedAt,
     })
     .from(lists)
-    .where(and(eq(lists.ownerId, userId), options.publicOnly ? eq(lists.visibility, "public") : undefined))
+    .where(and(eq(lists.ownerId, userId), visibleTo(options.visibleTo ?? "owner")))
     .orderBy(asc(isNotNull(lists.archivedAt)), desc(lists.updatedAt));
   const stats = await loadListStats(rows.map((row) => row.id));
   return rows.map((row) => {
@@ -142,14 +155,33 @@ async function loadList(listId: string) {
   return list ?? null;
 }
 
+/** Whether two people share a group (each is in the other's "kişilerim"). */
+async function sharesGroup(userId: string, otherId: string): Promise<boolean> {
+  const other = alias(groupMembers, "other_member");
+  const [row] = await db
+    .select({ groupId: groupMembers.groupId })
+    .from(groupMembers)
+    .innerJoin(other, eq(other.groupId, groupMembers.groupId))
+    .where(and(eq(groupMembers.userId, userId), eq(other.userId, otherId)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** Who the viewer is to the list's owner. Whether they share a group is asked only when it matters (a "kişilerim" list). */
+async function viewerOf(list: { ownerId: string; visibility: ListVisibility }, viewerId: string | null): Promise<Viewer> {
+  if (viewerId === null) return "anyone";
+  if (viewerId === list.ownerId) return "owner";
+  return list.visibility === "contacts" && (await sharesGroup(viewerId, list.ownerId)) ? "contact" : "anyone";
+}
+
 /**
- * The list for its owner (editable) or, when public, for anyone; null otherwise. Items come in
+ * The list for its owner (editable) or, when the visibility lets them, for others; null otherwise. Items come in
  * the list's saved order, or in `sort` when a viewer picked another one. Only the owner learns what
  * of it they finished (`finish`): their marks, and the shared lists they finished an item in.
  */
 export async function getListPage(viewerId: string | null, listId: string, options: { sort?: SortKey } = {}) {
   const list = await loadList(listId);
-  if (!list || !canViewList(list, viewerId)) return null;
+  if (!list || !canViewList(list.visibility, await viewerOf(list, viewerId))) return null;
   const isOwner = list.ownerId === viewerId;
 
   const [items, stats, shareTargets] = await Promise.all([
@@ -349,11 +381,11 @@ export type FinishedRow = {
  * Everything a person finished, one row per catalog item at its latest finish, newest first: what
  * they finished in shared lists and what is in their diary (marked on personal lists, or logged
  * directly). `groupIds`: the groups whose shared lists count ("all" for the site admin);
- * `privateMarks`: whether the diary's private rows count (`entryIsVisible`), which only the person may see.
+ * `viewer`: who is looking, for which diary rows count (`entryIsVisible`).
  */
 export async function loadFinishedShelf(
   personId: string,
-  scope: { groupIds: readonly string[] | "all"; privateMarks: boolean },
+  scope: { groupIds: readonly string[] | "all"; viewer: Viewer },
 ): Promise<FinishedRow[]> {
   const noGroups = scope.groupIds !== "all" && scope.groupIds.length === 0;
   const [shared, marks] = await Promise.all([
@@ -399,7 +431,7 @@ export async function loadFinishedShelf(
       source: { kind: "shared" as const, entryId: row.entryId, title: row.challengeTitle },
     })),
     ...marks
-      .filter((row) => entryIsVisible(scope.privateMarks, { listId: row.listId, listVisibility: row.visibility, isPrivate: row.isPrivate }))
+      .filter((row) => entryIsVisible(scope.viewer, { listId: row.listId, listVisibility: row.visibility, isPrivate: row.isPrivate }))
       .map((row) => ({
         mediaItemId: row.media.id,
         finishedAt: row.day ? fromDayValue(row.day) : null,
@@ -503,8 +535,8 @@ export async function getPublicListPreview(listId: string) {
   };
 }
 
-/** Title for the browser tab: public lists for everyone, private ones only for their owner. */
+/** Title for the browser tab: for whoever may see the list (`canViewList`). */
 export async function getListTitle(viewerId: string | null, listId: string) {
   const list = await loadList(listId);
-  return list && canViewList(list, viewerId) ? list.title : null;
+  return list && canViewList(list.visibility, await viewerOf(list, viewerId)) ? list.title : null;
 }

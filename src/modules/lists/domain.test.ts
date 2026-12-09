@@ -12,10 +12,16 @@ import {
 
 describe("canViewList", () => {
   it("opens public lists to everyone and private ones to their owner", () => {
-    expect(canViewList({ ownerId: "a", visibility: "public" }, null)).toBe(true);
-    expect(canViewList({ ownerId: "a", visibility: "private" }, "a")).toBe(true);
-    expect(canViewList({ ownerId: "a", visibility: "private" }, "b")).toBe(false);
-    expect(canViewList({ ownerId: "a", visibility: "private" }, null)).toBe(false);
+    expect(canViewList("public", "anyone")).toBe(true);
+    expect(canViewList("private", "owner")).toBe(true);
+    expect(canViewList("private", "contact")).toBe(false);
+    expect(canViewList("private", "anyone")).toBe(false);
+  });
+
+  it("opens lists for contacts to the people sharing a group with the owner, signed in", () => {
+    expect(canViewList("contacts", "owner")).toBe(true);
+    expect(canViewList("contacts", "contact")).toBe(true);
+    expect(canViewList("contacts", "anyone")).toBe(false);
   });
 });
 

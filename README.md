@@ -3,7 +3,7 @@
 Arkadaşlarınla birlikte okuduğun kitapları, izlediğin film ve dizileri (ve ileride ekleyeceğin her tür medyayı) yönettiğin bir web uygulaması. İki tür liste var:
 
 - **Ortak listeler** grubun: turları, seçim kuralı, durumları ve puanları olan listeler. Aralıkta belirlenen yıllık dört kitap, ay sonunda birlikte seçilen yönetmen filmi, haftalık film takası ya da oylamalı bir havuz; hepsi aynı motorla kuruluyor. Kurallar koda gömülü değil, veride duruyor.
-- **Kişisel listeler** senin: izlenecekler, yıl sonu Top 10… Tur ve tarih yok; istersen herkese açıp linkini paylaşırsın.
+- **Kişisel listeler** senin: izlenecekler, yıl sonu Top 10… Tur ve tarih yok; istersen kişilerine ya da herkese açıp linkini paylaşırsın.
 
 Başlangıçta iki kişi için tasarlandı; grup, katılımcı, liste kuralı ve medya türü sayısı büyüdükçe veri modelini değiştirmek gerekmiyor.
 

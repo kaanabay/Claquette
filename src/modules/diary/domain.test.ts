@@ -3,18 +3,23 @@ import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupBy
 
 describe("entryIsVisible", () => {
   it("shows the owner everything", () => {
-    expect(entryIsVisible(true, { listId: "l", listVisibility: "private", isPrivate: true })).toBe(true);
-    expect(entryIsVisible(true, { listId: null, listVisibility: null, isPrivate: true })).toBe(true);
+    expect(entryIsVisible("owner", { listId: "l", listVisibility: "private", isPrivate: true })).toBe(true);
+    expect(entryIsVisible("owner", { listId: null, listVisibility: null, isPrivate: true })).toBe(true);
   });
 
   it("follows the list a row was marked on, as the list is now", () => {
-    expect(entryIsVisible(false, { listId: "l", listVisibility: "public", isPrivate: true })).toBe(true);
-    expect(entryIsVisible(false, { listId: "l", listVisibility: "private", isPrivate: false })).toBe(false);
+    expect(entryIsVisible("anyone", { listId: "l", listVisibility: "public", isPrivate: true })).toBe(true);
+    expect(entryIsVisible("contact", { listId: "l", listVisibility: "private", isPrivate: false })).toBe(false);
+  });
+
+  it("shows a row on a list for contacts to the owner's contacts only", () => {
+    expect(entryIsVisible("contact", { listId: "l", listVisibility: "contacts", isPrivate: false })).toBe(true);
+    expect(entryIsVisible("anyone", { listId: "l", listVisibility: "contacts", isPrivate: false })).toBe(false);
   });
 
   it("follows the row's own flag without a list (logged directly, or the list deleted)", () => {
-    expect(entryIsVisible(false, { listId: null, listVisibility: null, isPrivate: false })).toBe(true);
-    expect(entryIsVisible(false, { listId: null, listVisibility: null, isPrivate: true })).toBe(false);
+    expect(entryIsVisible("contact", { listId: null, listVisibility: null, isPrivate: false })).toBe(true);
+    expect(entryIsVisible("contact", { listId: null, listVisibility: null, isPrivate: true })).toBe(false);
   });
 });
 

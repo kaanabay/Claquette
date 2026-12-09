@@ -41,7 +41,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
   const data = await getProfilePage(user.id, userId);
   // Someone who shares no group with the viewer looks exactly like nobody.
   if (!data) notFound();
-  const { person, isSelf, viaSiteAdmin, sharedGroups, history, historyTruncated, now, finished, stats, publicLists, diary, holding } = data;
+  const { person, isSelf, viaSiteAdmin, sharedGroups, history, historyTruncated, now, finished, stats, openLists, diary, holding } = data;
   const finishedKeys = finished.map((row) => row.filterKey);
 
   const kinds = ACTIVITY_KINDS.map((kind) => ({ slug: kind.slug, label: kind.label, count: history.filter((item) => item.kind === kind.slug).length })).filter(
@@ -190,15 +190,15 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
         </div>
 
         <aside className="min-w-0">
-          <Fold remember="profile-lists" title="Herkese açık listeleri">
-            {publicLists.length > 0 ? (
+          <Fold remember="profile-lists" title="Listeleri">
+            {openLists.length > 0 ? (
               <ShowMore initial={4} className="flex flex-col gap-4">
-                {publicLists.map((list) => (
+                {openLists.map((list) => (
                   <ListCard key={list.id} list={list} />
                 ))}
               </ShowMore>
             ) : (
-              <p className="text-sm text-muted-foreground">{isSelf ? "Herkese açık listen yok." : "Herkese açık listesi yok."}</p>
+              <p className="text-sm text-muted-foreground">{isSelf ? "Kişilerine ya da herkese açık listen yok." : "Sana açık listesi yok."}</p>
             )}
           </Fold>
         </aside>

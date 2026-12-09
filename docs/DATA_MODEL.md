@@ -167,7 +167,7 @@ erDiagram
     text owner_id FK
     text title
     text description
-    enum visibility "private, public"
+    enum visibility "private, contacts, public"
     bool is_ranked
     enum sort "manual, newest, oldest, title, year"
     timestamptz archived_at "boş = arşivde değil"
@@ -283,9 +283,9 @@ erDiagram
 - **activities:** sadece ekleme yapılan günlük. Grup akışını ve ögenin geçmişini besliyor. `data` alanı o anki başlık, durum ve tur adlarının kopyasını tutuyor; bir şey sonradan yeniden adlandırılsa da eski kayıtlar doğru okunuyor.
 
 ### Kişisel listeler
-- **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `public` linki olan herkes), `is_ranked` (numaralı gösterim) ve `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer). `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). Kullanıcı silinirse listeleri de silinir.
+- **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `contacts` sahibiyle aynı grupta olanlar giriş yaparak, `public` linki olan herkes), `is_ranked` (numaralı gösterim) ve `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer). `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). Kullanıcı silinirse listeleri de silinir.
 - **list_items:** listedeki ögeler. Aynı katalog ögesi bir listede bir kez bulunur; `position` elle belirlenen sıra (sürükle-bırak bütün sırayı tek sorguyla yeniden yazar), `note` ögeye düşülen kısa not, `added_at` ögenin günü (sahibi değiştirebilir; "İzlediklerim" gibi listelerde izleme günü). Katalog ortak olduğu için kişisel listedeki bir öge ortak listeye aynı satırla önerilebilir.
-- **diary_entries:** kişinin günlüğü: her satır bir izleme (aynı öge iki kez izlenirse iki satır). `watched_on` izlediği gün (boşsa tarihsiz: bitirildiği bilinir, günü bilinmez; yalnız içe aktarma yazar), `rating` 1–10 puan, `rewatch` yeniden izleme, `note` serbest not. Kişisel listede "İzledim" bir satır yazar ve `list_id`'ye o listeyi koyar; günlük sayfasından eklenen satırın listesi yoktur. İşaret listeye değil kişiye ait: öge listeden çıksa da kalır, liste silinirse `list_id` boşalır. Başkaları bir satırı, listesi varsa liste şu an herkese açıkken, listesi yoksa `is_private` boşken görür. Ortak listelerdeki ilerleme `entry_progress`'te kalır; günlük ve profil ikisini birlikte gösterir. İçe aktarmanın yazdığı satır `import_id` ve `import_key` taşır (aşağıda).
+- **diary_entries:** kişinin günlüğü: her satır bir izleme (aynı öge iki kez izlenirse iki satır). `watched_on` izlediği gün (boşsa tarihsiz: bitirildiği bilinir, günü bilinmez; yalnız içe aktarma yazar), `rating` 1–10 puan, `rewatch` yeniden izleme, `note` serbest not. Kişisel listede "İzledim" bir satır yazar ve `list_id`'ye o listeyi koyar; günlük sayfasından eklenen satırın listesi yoktur. İşaret listeye değil kişiye ait: öge listeden çıksa da kalır, liste silinirse `list_id` boşalır. Başkaları bir satırı, listesi varsa liste şu an onlara açıkken (herkese açık ya da "Kişilerim"), listesi yoksa `is_private` boşken görür. Ortak listelerdeki ilerleme `entry_progress`'te kalır; günlük ve profil ikisini birlikte gösterir. İçe aktarmanın yazdığı satır `import_id` ve `import_key` taşır (aşağıda).
 - **media_finishes (eski):** günlükten önce "İzledim" işaretleri (kişi ve öge başına bir satır). 0012 migration'ı satırlarını `diary_entries`'e kopyaladı (görünürlük aynı kalır: listesi silinmiş olan gizli); artık okunmuyor ve yazılmıyor, sonra kaldırılacak.
 
 ### İçe aktarma
@@ -327,7 +327,7 @@ erDiagram
 | Film gecesi: herkes aday ekler, oylamayla seçilir | Süresiz + Ortak havuz (oy). Her film gecesi "Sonraki tura geç" |
 | Çeyreklik klasikler, havuzdan kurayla | `month × 3` + Ortak havuz (kura, otomatik seçim) |
 | Ortak izleme listesi | Süresiz + Serbest öneri (limitsiz, gruba, onaysız) |
-| Kişisel izleme listesi, yıl sonu Top 10 | Listelerim → yeni liste (sıralı ya da sırasız), gizli ya da herkese açık |
+| Kişisel izleme listesi, yıl sonu Top 10 | Listelerim → yeni liste (sıralı ya da sırasız), gizli, kişilerime ya da herkese açık |
 | Aralarından her ay birini seçtiğimiz 40 yönetmen | Ortak listenin panosunda bir not; Keep'ten yapıştırılır, "Liste yap" ile işaretlenebilir olur, kullanılan yönetmen işaretlenir |
 | Birlikte izleyeceğimiz diziler | Süresiz + Ortak havuz (elle ya da oyla seçim); her dizi bitince "Sonraki tura geç". Yalnızca not olarak tutmak için grup panosu |
 | Birimizin izlediği dizi listede kalsın ama tura girmesin | "Tur dışı" olarak ekle ("Sadece ben bitirdim") ya da havuzdaki adayı "Tur dışına al"; havuzdaki adayı tek başına bitiren kişi onu kendiliğinden tur dışına çıkarır. Diğeri kendi zamanında izler ya da "İzlemeyeceğim" der |

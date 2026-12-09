@@ -165,13 +165,15 @@ export default function AboutPage() {
             paylaşılmaz. Reklam ya da kullanım takibi aracı yoktur; tek çerez oturum çerezidir.
           </li>
           <li>
-            <span className="text-foreground">Herkese açık listeler:</span> linki olan herkes görebilir ama arama motorlarına
-            kapalıdır. Gizli listeleri yalnızca sahibi görür.
+            <span className="text-foreground">Kişisel listelerin görünürlüğü:</span> herkese açık bir listeyi linki olan herkes
+            görebilir ama arama motorlarına kapalıdır. “Kişilerim” listesini yalnız seninle aynı grupta olanlar giriş yaparak görür;
+            başka biri linki açarsa liste yokmuş gibi görünür, link önizlemesi de bir şey göstermez. Gizli listeleri yalnızca sahibi
+            görür.
           </li>
           <li>
             <span className="text-foreground">Bitirdiklerin ve günlüğün:</span> ortak listelerde bitirdiklerin, kişisel listelerinde
-            “İzledim” dediklerin ve günlüğüne eklediklerin profilinde ve yıl özetinde toplanır. Ortak gruplarındaki kişiler, herkese
-            açık bir listede işaretlediklerini ve günlüğünde “Yalnız ben göreyim” demediğin listesiz kayıtları görür; gizli bir
+            “İzledim” dediklerin ve günlüğüne eklediklerin profilinde ve yıl özetinde toplanır. Ortak gruplarındaki kişiler, gizli
+            olmayan bir listede işaretlediklerini ve günlüğünde “Yalnız ben göreyim” demediğin listesiz kayıtları görür; gizli bir
             listede işaretlediklerin ve “Yalnız ben göreyim” dediklerin yalnız sana görünür (site yöneticisi dahil). Yıl özetinin
             görseli bu uygulamanın sunucusunda çizilir ve yalnız indirene verilir.
           </li>

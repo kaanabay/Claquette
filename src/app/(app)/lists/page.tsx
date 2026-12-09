@@ -34,7 +34,7 @@ async function MyLists() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Listelerim</h1>
         <p className="mt-1 text-muted-foreground">
-          Kendi koleksiyonların: izlenecekler, yıl sonu Top 10’ların… Tur ve tarih yok; istersen herkese açıp linkini paylaşırsın.
+          Kendi koleksiyonların: izlenecekler, yıl sonu Top 10’ların… Tur ve tarih yok; istersen kişilerine ya da herkese açıp linkini paylaşırsın.
         </p>
       </div>
 
@@ -79,7 +79,7 @@ async function MyLists() {
                 }
               >
                 <p className="mb-3 text-xs text-muted-foreground">
-                  Göz önünde durmasını istemediğin listeler. Hiçbir şeyleri değişmez: herkese açık olanın linki çalışır, ögeleri yerinde kalır.
+                  Göz önünde durmasını istemediğin listeler. Hiçbir şeyleri değişmez: paylaştığın listenin linki çalışır, ögeleri yerinde kalır.
                 </p>
                 <ShowMore initial={6} items={keys(archived)} className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {archived.map((list) => (

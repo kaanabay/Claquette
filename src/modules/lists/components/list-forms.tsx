@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Globe, ListPlus, Lock, Save, Trash } from "lucide-react";
+import { Archive, ArchiveRestore, Globe, ListPlus, Lock, Save, Trash, Users } from "lucide-react";
 import { useActionState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Label, Textarea } from "@/components/ui/fields";
@@ -11,8 +11,9 @@ import { useFieldId } from "@/components/ui/use-field-id";
 import { toast } from "@/components/ui/toaster";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { createListAction, deleteListAction, setListArchivedAction, updateListAction } from "../actions";
+import type { ListVisibility } from "../domain";
 
-type ListValues = { title: string; description: string | null; visibility: "private" | "public"; isRanked: boolean };
+type ListValues = { title: string; description: string | null; visibility: ListVisibility; isRanked: boolean };
 
 const pill =
   "flex flex-1 cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-sm transition-colors hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
@@ -34,13 +35,21 @@ function ListFields({ values, errors }: { values?: ListValues; errors: Record<st
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">Kimler görebilir?</legend>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2">
           <label className={pill}>
             <input type="radio" name="visibility" value="private" defaultChecked={(values?.visibility ?? "private") === "private"} className="sr-only" />
             <Lock className="mt-0.5 size-4 shrink-0" />
             <span>
               <span className="block font-medium">Gizli</span>
               <span className="block text-xs text-muted-foreground">Yalnızca sen.</span>
+            </span>
+          </label>
+          <label className={pill}>
+            <input type="radio" name="visibility" value="contacts" defaultChecked={values?.visibility === "contacts"} className="sr-only" />
+            <Users className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <span className="block font-medium">Kişilerim</span>
+              <span className="block text-xs text-muted-foreground">Seninle aynı grupta olanlar, giriş yaparak.</span>
             </span>
           </label>
           <label className={pill}>

@@ -1,15 +1,23 @@
 // Personal lists: pure rules (no I/O).
 
-export const LIST_VISIBILITIES = ["private", "public"] as const;
+export const LIST_VISIBILITIES = ["private", "contacts", "public"] as const;
 export type ListVisibility = (typeof LIST_VISIBILITIES)[number];
+
+export const VISIBILITY_LABEL: Record<ListVisibility, string> = { private: "Gizli", contacts: "Kişilerim", public: "Herkese açık" };
+
+/**
+ * Who is looking at a person's list (or a mark on it): the person, someone who shares a group with them
+ * ("kişileri", signed in), or anyone else (signed out, or the site admin outside their groups).
+ */
+export type Viewer = "owner" | "contact" | "anyone";
 
 // A list holds a whole Letterboxd watchlist or Goodreads shelf. The cap keeps a reorder request (every
 // item's id) well under the Server Action body limit.
 export const MAX_LIST_ITEMS = 5000;
 
-/** Public lists are open to anyone with the link (even signed out); private ones to their owner only. */
-export function canViewList(list: { ownerId: string; visibility: ListVisibility }, viewerId: string | null): boolean {
-  return list.visibility === "public" || list.ownerId === viewerId;
+/** Public lists are open to anyone with the link (even signed out), "kişilerim" ones to the owner's contacts, private ones to the owner. */
+export function canViewList(visibility: ListVisibility, viewer: Viewer): boolean {
+  return viewer === "owner" || visibility === "public" || (visibility === "contacts" && viewer === "contact");
 }
 
 /** A reorder request must name exactly the list's items, each once. */

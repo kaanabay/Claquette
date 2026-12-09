@@ -1,18 +1,19 @@
 // The diary ("Günlük") as pure rules: who sees a row, how rows group by month, what the notices say.
 // See diary_entries in the schema for what a row is.
 import { z } from "zod";
+import { canViewList, type ListVisibility, type Viewer } from "@/modules/lists/domain";
 
 /**
- * Whether a diary row shows to someone else (on a profile, to people sharing a group). One marked on a
- * list follows that list now: public = seen. One without a list (logged directly, or its list deleted
- * since) follows its own flag.
+ * Whether a diary row shows to the viewer (someone else: on a profile, the year summary). One marked on a
+ * list follows that list now (`canViewList`). One without a list (logged directly, or its list deleted
+ * since) follows its own flag; only people who may see the profile get that far.
  */
 export function entryIsVisible(
-  viewerIsOwner: boolean,
-  entry: { listId: string | null; listVisibility: "private" | "public" | null; isPrivate: boolean },
+  viewer: Viewer,
+  entry: { listId: string | null; listVisibility: ListVisibility | null; isPrivate: boolean },
 ): boolean {
-  if (viewerIsOwner) return true;
-  return entry.listId !== null ? entry.listVisibility === "public" : !entry.isPrivate;
+  if (viewer === "owner") return true;
+  return entry.listId !== null ? entry.listVisibility !== null && canViewList(entry.listVisibility, viewer) : !entry.isPrivate;
 }
 
 /**

@@ -24,6 +24,7 @@ import { yearsOf, yearSummary } from "@/modules/diary/year";
 import { listMyLists, loadFinishedShelf, loadListsHolding, type FinishedRow } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
+import type { Viewer } from "@/modules/lists/domain";
 import { activityKind, canViewProfile, countByType, type ActivityKind } from "./domain";
 
 /** How far back a profile's history goes. */
@@ -126,7 +127,9 @@ async function profileAccess(viewerId: string, personId: string) {
   const visible = new Set(viewerGroups.map((group) => group.id));
   const shared = personGroups.filter((group) => visible.has(group.id));
   if (!canViewProfile({ viewerId, personId, sharedGroups: shared.length, viewerIsSiteAdmin: siteAdmin })) return null;
-  return { person, shared, siteAdmin, visibleGroupIds: [...visible] };
+  // The site admin outside the person's groups is not one of their contacts ("kişilerim" lists stay closed).
+  const viewer: Viewer = viewerId === personId ? "owner" : shared.length > 0 ? "contact" : "anyone";
+  return { person, shared, siteAdmin, visibleGroupIds: [...visible], viewer };
 }
 
 /**
@@ -137,7 +140,7 @@ export async function getYearInReview(viewerId: string, personId: string, year: 
   const access = await profileAccess(viewerId, personId);
   if (!access) return null;
   const isSelf = viewerId === personId;
-  const rows = await loadDiary(personId, { groupIds: access.siteAdmin ? "all" : access.visibleGroupIds, viewerIsOwner: isSelf });
+  const rows = await loadDiary(personId, { groupIds: access.siteAdmin ? "all" : access.visibleGroupIds, viewer: access.viewer });
   const summary = yearSummary(rows, year);
   const shown = summary ? [...summary.topRated, summary.first, summary.last] : [];
   const holding = await loadListsHolding(
@@ -161,20 +164,21 @@ function toProfileFinish(row: FinishedRow): ProfileFinish {
 /**
  * A person's profile as the viewer may see it: what they did in the groups the viewer is in (the
  * site admin: every group), what they are on now there, what they finished (there, and marked on
- * personal lists: on public ones for others, on any for the person), and their public personal lists.
+ * personal lists: on the lists the viewer may see, `entryIsVisible`), and the personal lists open to the viewer
+ * (the person sees them as their contacts do).
  * Null when the viewer shares no group with them (it looks missing).
  */
 export async function getProfilePage(viewerId: string, personId: string) {
   const access = await profileAccess(viewerId, personId);
   if (!access) return null;
-  const { person, shared, siteAdmin, visibleGroupIds } = access;
+  const { person, shared, siteAdmin, visibleGroupIds, viewer } = access;
   const isSelf = viewerId === personId;
   // Only what the viewer could see on the groups' own pages.
   const inVisibleGroups = (column: PgColumn): SQL | undefined => (siteAdmin ? undefined : inArray(column, visibleGroupIds));
   const nothingVisible = !siteAdmin && visibleGroupIds.length === 0;
 
   const year = todayIn("Europe/Istanbul").slice(0, 4);
-  const [activityRows, nowRows, finished, ratings, publicLists, diary] = await Promise.all([
+  const [activityRows, nowRows, finished, ratings, openLists, diary] = await Promise.all([
     nothingVisible
       ? Promise.resolve([])
       : db
@@ -221,7 +225,7 @@ export async function getProfilePage(viewerId: string, personId: string) {
           )
           .orderBy(desc(entryProgress.updatedAt))
           .limit(12),
-    loadFinishedShelf(personId, { groupIds: siteAdmin ? "all" : visibleGroupIds, privateMarks: isSelf }),
+    loadFinishedShelf(personId, { groupIds: siteAdmin ? "all" : visibleGroupIds, viewer }),
     nothingVisible
       ? Promise.resolve([])
       : db
@@ -230,8 +234,9 @@ export async function getProfilePage(viewerId: string, personId: string) {
           .innerJoin(entries, eq(entries.id, entryProgress.entryId))
           .innerJoin(challenges, eq(challenges.id, entries.challengeId))
           .where(and(eq(entryProgress.userId, personId), inVisibleGroups(challenges.groupId))),
-    listMyLists(personId, { publicOnly: true }),
-    loadDiary(personId, { groupIds: siteAdmin ? "all" : visibleGroupIds, viewerIsOwner: isSelf }),
+    // The person sees their profile as their contacts do.
+    listMyLists(personId, { visibleTo: isSelf ? "contact" : viewer }),
+    loadDiary(personId, { groupIds: siteAdmin ? "all" : visibleGroupIds, viewer }),
   ]);
   // Which of the diary's items the viewer keeps on their own lists ("Listeme ekle").
   const holding = await loadListsHolding(
@@ -272,7 +277,7 @@ export async function getProfilePage(viewerId: string, personId: string) {
       averageRating: rating?.average ? Number(rating.average) : null,
       ratingCount: rating?.total ?? 0,
     },
-    publicLists,
+    openLists,
     /** The diary as the viewer may see it, newest first. */
     diary,
     holding: Object.fromEntries(holding),

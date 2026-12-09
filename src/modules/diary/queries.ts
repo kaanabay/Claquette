@@ -9,6 +9,7 @@ import { listMyPicks, loadListsHolding } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
 import { listMediaTypes } from "@/modules/media/service";
+import type { Viewer } from "@/modules/lists/domain";
 import { compareDays, entryIsVisible } from "./domain";
 import { watchesIn } from "./year";
 
@@ -48,7 +49,7 @@ const byDay = (a: DiaryRow, b: DiaryRow) => compareDays(a.day, b.day) || b.creat
  */
 export async function loadDiary(
   personId: string,
-  scope: { groupIds: readonly string[] | "all"; viewerIsOwner: boolean },
+  scope: { groupIds: readonly string[] | "all"; viewer: Viewer },
 ): Promise<DiaryRow[]> {
   const noGroups = scope.groupIds !== "all" && scope.groupIds.length === 0;
   const [own, shared] = await Promise.all([
@@ -100,8 +101,9 @@ export async function loadDiary(
 
   const rows: DiaryRow[] = [];
   for (const row of own) {
-    const visibleToOthers = entryIsVisible(false, row);
-    if (!scope.viewerIsOwner && !visibleToOthers) continue;
+    // "Others" on the person's own page: the people in their groups.
+    const visibleToOthers = entryIsVisible("contact", row);
+    if (!entryIsVisible(scope.viewer, row)) continue;
     rows.push({
       key: `d:${row.id}`,
       day: row.day,
@@ -137,7 +139,7 @@ export async function loadDiary(
 export async function getDiaryPage(userId: string) {
   const memberships = await db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId));
   const [rows, mediaTypes] = await Promise.all([
-    loadDiary(userId, { groupIds: memberships.map((group) => group.id), viewerIsOwner: true }),
+    loadDiary(userId, { groupIds: memberships.map((group) => group.id), viewer: "owner" }),
     listMediaTypes(),
   ]);
   const [picks, holding] = await Promise.all([

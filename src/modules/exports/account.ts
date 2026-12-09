@@ -81,8 +81,8 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       .innerJoin(groups, eq(groups.id, challenges.groupId))
       .where(eq(notes.authorId, userId))
       .orderBy(asc(notes.createdAt)),
-    loadFinishedShelf(userId, { groupIds, privateMarks: true }),
-    loadDiary(userId, { groupIds, viewerIsOwner: true }),
+    loadFinishedShelf(userId, { groupIds, viewer: "owner" }),
+    loadDiary(userId, { groupIds, viewer: "owner" }),
   ]);
 
   const sharedDocs = await Promise.all(sharedLists.map((list) => getChallengeExport(userId, list.id)));
