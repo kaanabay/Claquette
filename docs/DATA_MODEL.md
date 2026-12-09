@@ -1,6 +1,6 @@
 # Veri modeli
 
-Şemanın tek gerçek kaynağı `src/db/schema/*.ts`. SQL migration'ları `drizzle/` altında ondan üretiliyor (`npm run db:generate`). 31 tablo var; 5'i Better Auth'a ait.
+Şemanın tek gerçek kaynağı `src/db/schema/*.ts`. SQL migration'ları `drizzle/` altında ondan üretiliyor (`npm run db:generate`). 32 tablo var; 5'i Better Auth'a ait.
 
 Adlandırma: arayüzdeki **ortak liste** kodda ve veritabanında `challenges`; **kişisel liste** `lists`.
 
@@ -34,6 +34,8 @@ erDiagram
   users ||--o| push_settings : "ne gelsin"
   users ||--o{ lists : "kişisel listeler"
   lists ||--o{ list_items : "ögeler"
+  lists ||--o{ list_layout_choices : "ziyaretçinin görünümü"
+  users ||--o{ list_layout_choices : "seçtiği görünüm"
   media_items ||--o{ list_items : "içerik"
   users ||--o{ diary_entries : "günlüğü"
   media_items ||--o{ diary_entries : "içerik"
@@ -170,6 +172,8 @@ erDiagram
     enum visibility "private, contacts, public"
     bool is_ranked
     enum sort "manual, newest, oldest, title, year"
+    enum layout "rows, compact, posters"
+    int position "Listelerim'de elle sıra; boş = sonradan açıldı"
     timestamptz archived_at "boş = arşivde değil"
     bool remove_when_finished "İzledim'de hatırlanan seçim; boş = yok"
     uuid import_id FK "açan aktarım; boş = kişi açtı"
@@ -248,6 +252,11 @@ erDiagram
     jsonb candidates "emin olunmayanın adayları"
     bool by_person "kişi seçti; otomatik arama ezmez"
   }
+  list_layout_choices {
+    text user_id PK
+    uuid list_id PK
+    enum layout "rows, compact, posters"
+  }
 ```
 
 ## Tablolar
@@ -283,7 +292,8 @@ erDiagram
 - **activities:** sadece ekleme yapılan günlük. Grup akışını ve ögenin geçmişini besliyor. `data` alanı o anki başlık, durum ve tur adlarının kopyasını tutuyor; bir şey sonradan yeniden adlandırılsa da eski kayıtlar doğru okunuyor.
 
 ### Kişisel listeler
-- **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `contacts` sahibiyle aynı grupta olanlar giriş yaparak, `public` linki olan herkes), `is_ranked` (numaralı gösterim) ve `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer). `position` listenin Listelerim'deki elle sırası; boşsa liste sıra son kaydedildikten sonra açılmıştır ve başa gelir. `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). Kullanıcı silinirse listeleri de silinir.
+- **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `contacts` sahibiyle aynı grupta olanlar giriş yaparak, `public` linki olan herkes), `is_ranked` (numaralı gösterim), `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer) ve `layout` (görünüm: ayrıntılı satırlar, kompakt satırlar ya da afişler; sahibi seçer, açan herkes önce bunu görür). `position` listenin Listelerim'deki elle sırası; boşsa liste sıra son kaydedildikten sonra açılmıştır ve başa gelir. `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). Kullanıcı silinirse listeleri de silinir.
+- **list_layout_choices:** giriş yapmış bir ziyaretçinin başkasının listesi için seçtiği görünüm. Yalnız sahibininkinden farklıysa satır vardır; sahibinkini yeniden seçen ziyaretçinin satırı silinir, sahibini izler.
 - **list_items:** listedeki ögeler. Aynı katalog ögesi bir listede bir kez bulunur; `position` elle belirlenen sıra (sürükle-bırak bütün sırayı tek sorguyla yeniden yazar), `note` ögeye düşülen kısa not, `added_at` ögenin günü (sahibi değiştirebilir; "İzlediklerim" gibi listelerde izleme günü). Katalog ortak olduğu için kişisel listedeki bir öge ortak listeye aynı satırla önerilebilir.
 - **diary_entries:** kişinin günlüğü: her satır bir izleme (aynı öge iki kez izlenirse iki satır). `watched_on` izlediği gün (boşsa tarihsiz: bitirildiği bilinir, günü bilinmez; yalnız içe aktarma yazar), `rating` 1–10 puan, `rewatch` yeniden izleme, `note` serbest not. Kişisel listede "İzledim" bir satır yazar ve `list_id`'ye o listeyi koyar; günlük sayfasından eklenen satırın listesi yoktur. İşaret listeye değil kişiye ait: öge listeden çıksa da kalır, liste silinirse `list_id` boşalır. Başkaları bir satırı, listesi varsa liste şu an onlara açıkken (herkese açık ya da "Kişilerim"), listesi yoksa `is_private` boşken görür. Ortak listelerdeki ilerleme `entry_progress`'te kalır; günlük ve profil ikisini birlikte gösterir. İçe aktarmanın yazdığı satır `import_id` ve `import_key` taşır (aşağıda).
 - **media_finishes (eski):** günlükten önce "İzledim" işaretleri (kişi ve öge başına bir satır). 0012 migration'ı satırlarını `diary_entries`'e kopyaladı (görünürlük aynı kalır: listesi silinmiş olan gizli); artık okunmuyor ve yazılmıyor, sonra kaldırılacak.

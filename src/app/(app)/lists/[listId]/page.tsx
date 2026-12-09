@@ -10,15 +10,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, SectionTitle } from "@/components/ui/misc";
 import { getCurrentUser } from "@/modules/auth/session";
-import { setListSortAction } from "@/modules/lists/actions";
+import { setListLayoutAction, setListSortAction } from "@/modules/lists/actions";
 import { AddListItemForm } from "@/modules/lists/components/add-list-item-form";
 import { VisibilityBadge } from "@/modules/lists/components/list-card";
+import { LayoutToggle } from "@/modules/lists/components/layout-toggle";
 import { ArchiveListButton, DeleteListButton, ListSettingsForm } from "@/modules/lists/components/list-forms";
 import { ListItemsEditor } from "@/modules/lists/components/list-items-editor";
 import { ListView } from "@/modules/lists/components/list-view";
 import { RandomPick, type LocalCandidate } from "@/modules/lists/components/random-pick";
 import { SharePanel } from "@/modules/lists/components/share-panel";
 import { ExportMenu } from "@/modules/exports/components/export-menu";
+import { isListLayout } from "@/modules/lists/domain";
 import { getListPage, getListTitle, getPublicListPreview } from "@/modules/lists/queries";
 import { SortSelect } from "@/modules/media/components/sort-select";
 import { mediaFilterKey } from "@/modules/media/filter-key";
@@ -50,10 +52,15 @@ export default function ListPage({ params, searchParams }: PageProps<"/lists/[li
 async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[listId]">, "params" | "searchParams">) {
   const [{ listId }, query] = await Promise.all([params, searchParams]);
   const user = await getCurrentUser();
-  // ?sort= is a viewer's own pick; without it the list shows in the order its owner saved.
-  const data = await getListPage(user?.id ?? null, listId, { sort: isSortKey(query.sort) ? query.sort : undefined });
+  // ?sort= and ?layout= are a viewer's one-off picks; without them the list shows as its owner saved it (or,
+  // for the layout, as a signed-in visitor keeps it).
+  const data = await getListPage(user?.id ?? null, listId, {
+    sort: isSortKey(query.sort) ? query.sort : undefined,
+    layout: isListLayout(query.layout) ? query.layout : undefined,
+  });
   if (!data) notFound();
-  const { list, items, isOwner, sort } = data;
+  const { list, items, isOwner, sort, layout } = data;
+  const saveLayout = user ? setListLayoutAction.bind(null, list.id) : undefined;
   const typeCounts = countTypes(items);
   const filterKeys = items.map((item) => mediaFilterKey(item.media));
 
@@ -75,10 +82,13 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
           {items.length > 1 ? (
             <div className="flex flex-wrap items-start gap-3">
               <ItemFilterBar items={filterKeys} types={typeCounts} className="min-w-0 flex-1" />
-              <SortSelect value={sort} options={SORTS} />
+              <div className="flex items-center gap-2">
+                <SortSelect value={sort} options={SORTS} />
+                <LayoutToggle value={layout} save={saveLayout} />
+              </div>
             </div>
           ) : null}
-          <ListView items={items} isRanked={list.isRanked} manual={sort === "manual"} canAdd={user !== null} />
+          <ListView items={items} isRanked={list.isRanked} manual={sort === "manual"} canAdd={user !== null} layout={layout} />
         </ItemFilterProvider>
         {!user ? (
           <Card>
@@ -180,16 +190,22 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
               </SectionTitle>
               {items.length > 0 ? (
                 <>
-                  <ItemFilterBar items={filterKeys} types={typeCounts} className="mb-3" />
+                  <div className="mb-3 flex items-start justify-end gap-3">
+                    <ItemFilterBar items={filterKeys} types={typeCounts} className="min-w-0 flex-1" />
+                    <LayoutToggle value={layout} save={saveLayout} />
+                  </div>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    {sort === "manual"
-                      ? "Sırayı değiştirmek için soldaki tutamacı sürükle. Tarihe göre sıralamak için yukarıdan seç; seçimin listeyi açan herkes için geçerli olur."
-                      : "Liste seçtiğin sıralamayla gösteriliyor; listeyi açan herkes böyle görür. Sürükleyerek sıralamak için “Elle”yi seç."}
+                    {sort !== "manual"
+                      ? "Liste seçtiğin sıralamayla gösteriliyor; listeyi açan herkes böyle görür. Sürükleyerek sıralamak için “Elle”yi seç."
+                      : layout === "posters"
+                        ? "Afişler sürüklenmez: sırayı değiştirmek için Ayrıntılı ya da Kompakt görünüme geç. Sıralama ve görünüm seçimin listeyi açan herkes için geçerli olur."
+                        : "Sırayı değiştirmek için soldaki tutamacı sürükle. Sıralama ve görünüm seçimin listeyi açan herkes için geçerli olur."}
                   </p>
                   <ListItemsEditor
                     listId={list.id}
                     isRanked={list.isRanked}
                     sort={sort}
+                    layout={layout}
                     items={items}
                     shareTargets={data.shareTargets}
                     removeWhenFinished={list.removeWhenFinished}

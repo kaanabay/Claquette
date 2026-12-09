@@ -13,7 +13,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { CalendarDays, ExternalLink, GripVertical, MoreHorizontal, NotebookPen, Send, Trash, Tv } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useId, useState, useTransition } from "react";
+import { useActionState, useId, useState, useTransition, type ReactNode } from "react";
 import { isFiltering, matchesFilter, useItemFilter } from "@/components/item-filter";
 import { Menu } from "@/components/menu";
 import { Button } from "@/components/ui/button";
@@ -40,9 +40,11 @@ import {
   updateListItemDateAction,
   updateListItemNoteAction,
 } from "../actions";
+import type { ListLayout } from "../domain";
 import type { ListPageData } from "../queries";
 import { ListTargets } from "./add-to-list";
 import { FinishControl } from "./finish-control";
+import { PosterGrid } from "./poster-grid";
 
 type Item = ListPageData["items"][number];
 
@@ -58,17 +60,21 @@ type ShareTarget = ListPageData["shareTargets"][number];
  * Searched or filtered by type, the items keep their numbers and dragging pauses (the order covers them all).
  * Sorted by date, name or year, a long list shows its first fifty, more on request; the hand-made order
  * shows them all, since dragging moves an item among every other.
+ * The layout: full rows, compact rows (notes, dates and removing in the item's menu) or covers, each
+ * opening the full row in a dialog (covers are not dragged).
  */
 export function ListItemsEditor({
   listId,
   isRanked,
   sort,
+  layout,
   items,
   shareTargets,
   removeWhenFinished,
 }: {
   listId: string;
   isRanked: boolean;
+  layout: ListLayout;
   /** Dragging (and rank numbers) only make sense in the list's manual order. */
   sort: SortKey;
   items: Item[];
@@ -119,6 +125,8 @@ export function ListItemsEditor({
   });
   const shown = manual || filtering ? visible : visible.slice(0, limit);
   const rest = visible.length - shown.length;
+  const rankOf = (id: string) => (isRanked && manual ? order.indexOf(id) + 1 : null);
+  const Row = layout === "compact" ? CompactRow : SortableRow;
   return (
     <div className="flex flex-col gap-2">
       {error ? (
@@ -126,29 +134,46 @@ export function ListItemsEditor({
           {error}
         </p>
       ) : null}
-      {filtering && manual ? (
+      {filtering && manual && layout !== "posters" ? (
         <p className="text-xs text-muted-foreground">Arama ya da filtre açıkken sürükleyerek sıralanmaz; tümünü göstererek sırala.</p>
       ) : null}
-      <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={order} strategy={verticalListSortingStrategy}>
-          <ol className="flex flex-col gap-2">
-            {shown.map((id) => {
-              const item = byId.get(id)!;
-              return (
-                <SortableRow
+      {layout === "posters" ? (
+        <PosterGrid
+          items={shown.map((id) => byId.get(id)!)}
+          rank={(item) => rankOf(item.id)}
+          finished={(item) => item.finish !== null}
+          detail={(item, headingId) => (
+            <div className="flex items-start gap-3 sm:gap-4">
+              <ItemBody
+                item={item}
+                listId={listId}
+                shareTargets={shareTargets}
+                removeWhenFinished={removeWhenFinished}
+                headingId={headingId}
+                coverClassName="w-20"
+              />
+            </div>
+          )}
+        />
+      ) : (
+        <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={order} strategy={verticalListSortingStrategy}>
+            <ol className={cn("flex flex-col", layout === "compact" ? "gap-1.5" : "gap-2")}>
+              {shown.map((id) => (
+                <Row
                   key={id}
-                  item={item}
+                  item={byId.get(id)!}
                   listId={listId}
-                  rank={isRanked && manual ? order.indexOf(id) + 1 : null}
+                  rank={rankOf(id)}
                   draggable={manual && !filtering}
                   shareTargets={shareTargets}
                   removeWhenFinished={removeWhenFinished}
                 />
-              );
-            })}
-          </ol>
-        </SortableContext>
-      </DndContext>
+              ))}
+            </ol>
+          </SortableContext>
+        </DndContext>
+      )}
       {rest > 0 ? (
         <Button type="button" variant="ghost" size="sm" onClick={() => setLimit(limit + PAGE)} className="self-start">
           Daha fazla göster <span className="font-normal text-muted-foreground">({rest})</span>
@@ -158,60 +183,97 @@ export function ListItemsEditor({
   );
 }
 
-function SortableRow({
-  item,
-  listId,
-  rank,
-  draggable,
-  shareTargets,
-  removeWhenFinished,
-}: {
+type RowProps = {
   item: Item;
   listId: string;
   rank: number | null;
   draggable: boolean;
   shareTargets: ShareTarget[];
   removeWhenFinished: boolean | null;
-}) {
+};
+
+/** What dragging needs on a row, and its handle (or nothing, when the row is not dragged). */
+function useSortableRow(item: Item, draggable: boolean) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !draggable,
   });
-  // The type leads, as on the visitor's page: an album and its title song share a name.
-  const meta = [`${item.type.icon} ${item.type.label}`, item.media.year, item.media.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+  const handle = draggable ? (
+    <button
+      ref={setActivatorNodeRef}
+      type="button"
+      {...attributes}
+      {...listeners}
+      aria-label={`“${formatTitle(item.media)}” ögesinin yerini değiştir`}
+      className="flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
+    >
+      <GripVertical className="size-4" />
+    </button>
+  ) : null;
+  return {
+    handle,
+    rowProps: {
+      ref: setNodeRef,
+      id: `item-${item.id}`,
+      "data-highlight-id": item.id,
+      style: { transform: CSS.Transform.toString(transform), transition },
+    },
+    isDragging,
+  };
+}
 
+// The type leads, as on the visitor's page: an album and its title song share a name.
+const metaOf = (item: Item) =>
+  [`${item.type.icon} ${item.type.label}`, item.media.year, item.media.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+
+function SortableRow({ item, listId, rank, draggable, shareTargets, removeWhenFinished }: RowProps) {
+  const { handle, rowProps, isDragging } = useSortableRow(item, draggable);
   return (
     <li
-      ref={setNodeRef}
-      id={`item-${item.id}`}
-      data-highlight-id={item.id}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      {...rowProps}
       className={cn(
         "flex scroll-mt-24 items-start gap-2 rounded-xl border bg-card p-2.5 shadow-xs target:ring-2 target:ring-primary sm:gap-3 sm:p-3",
         isDragging && "relative z-10 shadow-lg ring-2 ring-primary/40",
       )}
     >
-      {draggable ? (
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label={`“${formatTitle(item.media)}” ögesinin yerini değiştir`}
-          className="flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
-        >
-          <GripVertical className="size-4" />
-        </button>
-      ) : null}
+      {handle}
       {rank !== null ? (
         <span className="w-6 shrink-0 pt-2 text-right text-lg font-semibold tabular-nums text-muted-foreground">{rank}</span>
       ) : null}
-      <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className="w-12 sm:w-14" />
+      <ItemBody item={item} listId={listId} shareTargets={shareTargets} removeWhenFinished={removeWhenFinished} coverClassName="w-12 sm:w-14" />
+    </li>
+  );
+}
+
+/**
+ * The full row's content: cover, name, "İzledim", date and note, and removing and the item's menu. In a
+ * row, or in the dialog a cover opens (`headingId` names the dialog).
+ */
+function ItemBody({
+  item,
+  listId,
+  shareTargets,
+  removeWhenFinished,
+  headingId,
+  coverClassName,
+}: {
+  item: Item;
+  listId: string;
+  shareTargets: ShareTarget[];
+  removeWhenFinished: boolean | null;
+  headingId?: string;
+  coverClassName: string;
+}) {
+  const meta = metaOf(item);
+  const Title = headingId ? "h2" : "p";
+  return (
+    <>
+      <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className={coverClassName} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="font-medium leading-snug">
+        <Title id={headingId} className="font-medium leading-snug">
           <MediaTitle media={item.media} />
-        </p>
-        {meta ? <p className="truncate text-xs text-muted-foreground">{meta}</p> : null}
+        </Title>
+        {meta ? <p className={cn("text-xs text-muted-foreground", headingId ? "wrap-anywhere" : "truncate")}>{meta}</p> : null}
         <FinishControl item={item} remembered={removeWhenFinished} />
         <DateEditor itemId={item.id} addedAt={item.addedAt} />
         <NoteEditor itemId={item.id} note={item.note} />
@@ -220,6 +282,62 @@ function SortableRow({
         <RemoveButton item={item} />
         <ItemMenu item={item} listId={listId} shareTargets={shareTargets} />
       </div>
+    </>
+  );
+}
+
+/**
+ * A compact row: the handle, cover, name and what it is in one or two lines, "İzledim" as an icon. The note
+ * shows in a line; editing it, the date and removing are in the item's menu.
+ */
+function CompactRow({ item, listId, rank, draggable, shareTargets, removeWhenFinished }: RowProps) {
+  const { handle, rowProps, isDragging } = useSortableRow(item, draggable);
+  const [editing, setEditing] = useState<"note" | "date" | null>(null);
+  const { remove, pending } = useRemoveItem(item);
+  const meta = [metaOf(item), formatShortDate(item.addedAt)].join(" · ");
+  const menuButton = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted disabled:opacity-50";
+  return (
+    <li
+      {...rowProps}
+      className={cn(
+        "flex scroll-mt-24 flex-col gap-2 rounded-lg border bg-card px-2 py-1.5 shadow-xs target:ring-2 target:ring-primary",
+        isDragging && "relative z-10 shadow-lg ring-2 ring-primary/40",
+      )}
+    >
+      <div className="flex items-center gap-2">
+        {handle}
+        {rank !== null ? <span className="w-6 shrink-0 text-right font-semibold tabular-nums text-muted-foreground">{rank}</span> : null}
+        <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className="w-8" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium leading-snug">
+            <MediaTitle media={item.media} />
+          </p>
+          <p className="truncate text-xs text-muted-foreground">{meta}</p>
+          {item.note ? <p className="truncate text-xs italic text-muted-foreground">“{item.note}”</p> : null}
+        </div>
+        <FinishControl item={item} remembered={removeWhenFinished} compact />
+        <ItemMenu
+          item={item}
+          listId={listId}
+          shareTargets={shareTargets}
+          actions={
+            <>
+              <button type="button" className={menuButton} onClick={() => setEditing("note")}>
+                <NotebookPen className="size-3.5 text-muted-foreground" /> {item.note ? "Notu düzenle" : "Not ekle"}
+              </button>
+              <button type="button" className={menuButton} onClick={() => setEditing("date")}>
+                <CalendarDays className="size-3.5 text-muted-foreground" /> Tarihi değiştir
+              </button>
+              <button type="button" className={cn(menuButton, "hover:text-destructive")} disabled={pending} onClick={remove}>
+                <Trash className="size-3.5 text-muted-foreground" /> Listeden çıkar
+              </button>
+              <hr className="my-1" />
+            </>
+          }
+        />
+      </div>
+      {editing === "note" ? <NoteForm itemId={item.id} note={item.note} done={() => setEditing(null)} /> : null}
+      {editing === "date" ? <DateForm itemId={item.id} addedAt={item.addedAt} done={() => setEditing(null)} /> : null}
     </li>
   );
 }
@@ -227,12 +345,6 @@ function SortableRow({
 /** The item's date (when it was added, or watched, for a diary); the owner can move it to another day. */
 function DateEditor({ itemId, addedAt }: { itemId: string; addedAt: Date }) {
   const [editing, setEditing] = useState(false);
-  const [state, formAction] = useActionState(async (previous: ActionState, formData: FormData) => {
-    const result = await updateListItemDateAction(previous, formData);
-    if (!result?.error) setEditing(false);
-    return result;
-  }, undefined);
-
   if (!editing) {
     return (
       <button
@@ -245,12 +357,21 @@ function DateEditor({ itemId, addedAt }: { itemId: string; addedAt: Date }) {
       </button>
     );
   }
+  return <DateForm itemId={itemId} addedAt={addedAt} done={() => setEditing(false)} />;
+}
+
+function DateForm({ itemId, addedAt, done }: { itemId: string; addedAt: Date; done: () => void }) {
+  const [state, formAction] = useActionState(async (previous: ActionState, formData: FormData) => {
+    const result = await updateListItemDateAction(previous, formData);
+    if (!result?.error) done();
+    return result;
+  }, undefined);
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="itemId" value={itemId} />
       <Input type="date" name="day" defaultValue={toDayValue(addedAt)} max={toDayValue(new Date())} required aria-label="Tarih" className="h-8 w-auto" />
       <SubmitButton size="sm">Kaydet</SubmitButton>
-      <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+      <Button size="sm" variant="ghost" onClick={done}>
         Vazgeç
       </Button>
       <FormMessage state={state} className="text-xs" />
@@ -260,12 +381,6 @@ function DateEditor({ itemId, addedAt }: { itemId: string; addedAt: Date }) {
 
 function NoteEditor({ itemId, note }: { itemId: string; note: string | null }) {
   const [editing, setEditing] = useState(false);
-  const [state, formAction] = useActionState(async (previous: ActionState, formData: FormData) => {
-    const result = await updateListItemNoteAction(previous, formData);
-    if (!result?.error) setEditing(false);
-    return result;
-  }, undefined);
-
   if (!editing) {
     return (
       <div className="flex flex-col items-start gap-1">
@@ -280,13 +395,22 @@ function NoteEditor({ itemId, note }: { itemId: string; note: string | null }) {
       </div>
     );
   }
+  return <NoteForm itemId={itemId} note={note} done={() => setEditing(false)} />;
+}
+
+function NoteForm({ itemId, note, done }: { itemId: string; note: string | null; done: () => void }) {
+  const [state, formAction] = useActionState(async (previous: ActionState, formData: FormData) => {
+    const result = await updateListItemNoteAction(previous, formData);
+    if (!result?.error) done();
+    return result;
+  }, undefined);
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="itemId" value={itemId} />
       <Textarea name="note" defaultValue={note ?? ""} rows={2} maxLength={500} placeholder="ör. Neden bu sırada?" className="min-h-16" autoFocus />
       <div className="flex gap-2">
         <SubmitButton size="sm">Kaydet</SubmitButton>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+        <Button size="sm" variant="ghost" onClick={done}>
           Vazgeç
         </Button>
       </div>
@@ -296,7 +420,7 @@ function NoteEditor({ itemId, note }: { itemId: string; note: string | null }) {
 }
 
 /** Removes at once; the notice that follows offers "Geri al" (with the note and the position). */
-function RemoveButton({ item }: { item: Item }) {
+function useRemoveItem(item: Item) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -306,6 +430,7 @@ function RemoveButton({ item }: { item: Item }) {
       const result = await removeListItemAction(item.id);
       if ("error" in result) {
         setError(result.error);
+        toast(result.error, { isError: true });
         return;
       }
       toast(`“${result.title}” listeden çıkarıldı.`, {
@@ -320,7 +445,11 @@ function RemoveButton({ item }: { item: Item }) {
       });
     });
   }
+  return { remove, pending, error };
+}
 
+function RemoveButton({ item }: { item: Item }) {
+  const { remove, pending, error } = useRemoveItem(item);
   return (
     <div className="flex max-w-40 flex-col items-end">
       <Button
@@ -343,7 +472,18 @@ function RemoveButton({ item }: { item: Item }) {
   );
 }
 
-function ItemMenu({ item, listId, shareTargets }: { item: Item; listId: string; shareTargets: ShareTarget[] }) {
+function ItemMenu({
+  item,
+  listId,
+  shareTargets,
+  actions,
+}: {
+  item: Item;
+  listId: string;
+  shareTargets: ShareTarget[];
+  /** What a compact row keeps in the menu (note, date, removing), first. */
+  actions?: ReactNode;
+}) {
   const targets = shareTargets.filter(
     (target) => target.mediaTypes.length === 0 || target.mediaTypes.includes(item.media.mediaType),
   );
@@ -366,6 +506,7 @@ function ItemMenu({ item, listId, shareTargets }: { item: Item; listId: string; 
         summaryClassName="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
         panelClassName="mt-1 w-64"
       >
+        {actions}
         {targets.length > 0 ? (
           <>
             <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Ortak listeye öner</p>

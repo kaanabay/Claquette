@@ -11,6 +11,8 @@ import { mediaItems } from "./media";
 export const listVisibility = pgEnum("list_visibility", ["private", "contacts", "public"]);
 // How the list is shown by default: its manual order, by date (a "watched" diary), title or year.
 export const listSort = pgEnum("list_sort", ["manual", "newest", "oldest", "title", "year"]);
+// How the items look: full rows (notes and controls), compact rows, or a grid of covers.
+export const listLayout = pgEnum("list_layout", ["rows", "compact", "posters"]);
 
 export const lists = pgTable(
   "lists",
@@ -27,6 +29,8 @@ export const lists = pgTable(
     // Ranked lists show their order as numbers (Top 10); every list keeps a manual order.
     isRanked: boolean("is_ranked").notNull().default(false),
     sort: listSort("sort").notNull().default("manual"),
+    // The owner's pick, what everyone sees first; a signed-in visitor may keep another (`listLayoutChoices`).
+    layout: listLayout("layout").notNull().default("rows"),
     // Set = in the owner's archive: folded at the bottom of "Listelerim". Nothing else changes (a public
     // list keeps its link), and the owner takes it back out whenever they like.
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -88,4 +92,22 @@ export const mediaFinishes = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.mediaItemId] }), index("media_finishes_list_idx").on(t.listId)],
+);
+
+/**
+ * A signed-in visitor's own layout for someone else's list (only when it differs from the owner's pick;
+ * picking that again deletes the row, and the visitor follows the owner).
+ */
+export const listLayoutChoices = pgTable(
+  "list_layout_choices",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => lists.id, { onDelete: "cascade" }),
+    layout: listLayout("layout").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.listId] })],
 );

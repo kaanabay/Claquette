@@ -112,7 +112,9 @@ Rules that keep this codebase working:
   the person didn't exist. Link people with `PersonLink` / `profileHref`.
 - "Listelerim" is in the person's order (`users.lists_order`, `orderLists`; the profile and "Listeme ekle" follow it).
   By hand, places are `lists.position`, written in one statement that leaves `updated_at` alone; a list without a
-  place comes first.
+  place comes first. A personal list's layout (rows, compact, posters) is the owner's `lists.layout`, a signed-in
+  visitor's `list_layout_choices` or `?layout=` (`layoutFor`). Item markup in every layout keeps `id="item-<id>"` and
+  `data-highlight-id`; covers open the full row in a dialog and are not dragged.
 - Notifications (`src/modules/notifications`) are the activity log read per person: nothing is copied per user, only
   what they read (`notification_state.read_before`, `notification_reads`). A new activity type notifies the group's
   members and the list's participants unless `isNotifiable` says otherwise; the bell asks `/api/notifications`.

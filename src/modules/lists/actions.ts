@@ -10,7 +10,7 @@ import { fromDayValue } from "@/lib/short-date";
 import { readMediaToAdd } from "@/modules/media/input";
 import { isSortKey, type SortKey } from "@/modules/media/sort";
 import { diarySnapshotSchema } from "@/modules/diary/domain";
-import { LIST_VISIBILITIES, LISTS_ORDERS, MAX_LIST_ITEMS } from "./domain";
+import { isListLayout, LIST_VISIBILITIES, LISTS_ORDERS, MAX_LIST_ITEMS } from "./domain";
 import { finishedNotice } from "./finishes";
 import {
   addListItem,
@@ -26,6 +26,7 @@ import {
   reorderLists,
   restoreListItem,
   setListArchived,
+  setListLayout,
   setListsOrder,
   undoFinish,
   undoNewList,
@@ -333,6 +334,19 @@ export async function setListSortAction(listId: string, sort: SortKey): Promise<
   if (!z.uuid().safeParse(listId).success || !isSortKey(sort)) return { error: "Sıralama kaydedilemedi." };
   try {
     await updateList(user.id, listId, { sort });
+  } catch (error) {
+    return toActionState(error);
+  }
+  refresh();
+  return undefined;
+}
+
+/** "Görünüm": the owner's pick for everyone, or a signed-in visitor's own. */
+export async function setListLayoutAction(listId: string, layout: string): Promise<ActionState> {
+  const user = await requireUser();
+  if (!z.uuid().safeParse(listId).success || !isListLayout(layout)) return { error: "Görünüm kaydedilemedi." };
+  try {
+    await setListLayout(user.id, listId, layout);
   } catch (error) {
     return toActionState(error);
   }

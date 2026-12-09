@@ -20,6 +20,20 @@ export function canViewList(visibility: ListVisibility, viewer: Viewer): boolean
   return viewer === "owner" || visibility === "public" || (visibility === "contacts" && viewer === "contact");
 }
 
+/** How a list's items look: full rows, compact rows, or a grid of covers ("Afişler"). */
+export const LIST_LAYOUTS = ["rows", "compact", "posters"] as const;
+export type ListLayout = (typeof LIST_LAYOUTS)[number];
+export const LIST_LAYOUT_LABEL: Record<ListLayout, string> = { rows: "Ayrıntılı", compact: "Kompakt", posters: "Afişler" };
+export const isListLayout = (value: unknown): value is ListLayout => LIST_LAYOUTS.includes(value as ListLayout);
+
+/**
+ * The layout a viewer sees: a one-off pick in the address first, then their own saved one (a visitor's),
+ * then the owner's.
+ */
+export function layoutFor(owners: ListLayout, saved: ListLayout | null, picked: ListLayout | undefined): ListLayout {
+  return picked ?? saved ?? owners;
+}
+
 /** How "Listelerim" orders the lists (the person's choice, also their profile's and the "Listeme ekle" menu's). */
 export const LISTS_ORDERS = ["updated", "manual", "created", "title"] as const;
 export type ListsOrder = (typeof LISTS_ORDERS)[number];

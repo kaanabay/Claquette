@@ -11,6 +11,7 @@ import {
   groupMembers,
   groups,
   listItems,
+  listLayoutChoices,
   lists,
   mediaItems,
   mediaTypes,
@@ -28,7 +29,9 @@ import {
   addTargetsOf,
   canViewList,
   describeItemCounts,
+  layoutFor,
   orderLists,
+  type ListLayout,
   type ListsOrder,
   type ListVisibility,
   type Viewer,
@@ -158,6 +161,7 @@ async function loadList(listId: string) {
       visibility: lists.visibility,
       isRanked: lists.isRanked,
       sort: lists.sort,
+      layout: lists.layout,
       archivedAt: lists.archivedAt,
       removeWhenFinished: lists.removeWhenFinished,
       updatedAt: lists.updatedAt,
@@ -193,12 +197,12 @@ async function viewerOf(list: { ownerId: string; visibility: ListVisibility }, v
  * the list's saved order, or in `sort` when a viewer picked another one. Only the owner learns what
  * of it they finished (`finish`): their marks, and the shared lists they finished an item in.
  */
-export async function getListPage(viewerId: string | null, listId: string, options: { sort?: SortKey } = {}) {
+export async function getListPage(viewerId: string | null, listId: string, options: { sort?: SortKey; layout?: ListLayout } = {}) {
   const list = await loadList(listId);
   if (!list || !canViewList(list.visibility, await viewerOf(list, viewerId))) return null;
   const isOwner = list.ownerId === viewerId;
 
-  const [items, stats, shareTargets] = await Promise.all([
+  const [items, stats, shareTargets, savedLayout] = await Promise.all([
     db
       .select({
         id: listItems.id,
@@ -224,6 +228,7 @@ export async function getListPage(viewerId: string | null, listId: string, optio
       .orderBy(asc(listItems.position), asc(listItems.addedAt)),
     loadListStats([list.id]),
     isOwner && viewerId ? listShareTargets(viewerId) : Promise.resolve([]),
+    !isOwner && viewerId ? loadLayoutChoice(viewerId, list.id) : Promise.resolve(null),
   ]);
 
   const mediaIds = items.map((item) => item.media.id);
@@ -237,6 +242,7 @@ export async function getListPage(viewerId: string | null, listId: string, optio
     list,
     isOwner,
     sort,
+    layout: layoutFor(list.layout, savedLayout, options.layout),
     items: sortRows(
       items.map((item) => ({ ...item, finish: finishes.get(item.media.id) ?? null, onMyLists: holding.get(item.media.id) ?? [] })),
       sort,
@@ -249,6 +255,23 @@ export async function getListPage(viewerId: string | null, listId: string, optio
 }
 
 export type ListPageData = NonNullable<Awaited<ReturnType<typeof getListPage>>>;
+
+/** A list's owner and layout, if this person may see it (null: missing, or not theirs to see). */
+export async function listSeenBy(viewerId: string, listId: string) {
+  const list = await loadList(listId);
+  if (!list || !canViewList(list.visibility, await viewerOf(list, viewerId))) return null;
+  return { ownerId: list.ownerId, layout: list.layout };
+}
+
+/** The layout a signed-in visitor keeps for someone else's list, if they picked one. */
+async function loadLayoutChoice(userId: string, listId: string): Promise<ListLayout | null> {
+  const [row] = await db
+    .select({ layout: listLayoutChoices.layout })
+    .from(listLayoutChoices)
+    .where(and(eq(listLayoutChoices.userId, userId), eq(listLayoutChoices.listId, listId)))
+    .limit(1);
+  return row?.layout ?? null;
+}
 
 /** Progress rows in shared lists that count as finished for a person. */
 const finishedInSharedLists = (userId: string) => and(eq(entryProgress.userId, userId), eq(entryProgress.status, "completed"));

@@ -5,7 +5,9 @@ import {
   canViewList,
   describeItemCounts,
   holdingNote,
+  isListLayout,
   isSameItemSet,
+  layoutFor,
   orderLists,
   newListNotice,
   noTargetsNote,
@@ -23,6 +25,20 @@ describe("canViewList", () => {
     expect(canViewList("contacts", "owner")).toBe(true);
     expect(canViewList("contacts", "contact")).toBe(true);
     expect(canViewList("contacts", "anyone")).toBe(false);
+  });
+});
+
+describe("layoutFor", () => {
+  it("takes a pick in the address first, then the viewer's own, then the owner's", () => {
+    expect(layoutFor("rows", "compact", "posters")).toBe("posters");
+    expect(layoutFor("rows", "compact", undefined)).toBe("compact");
+    expect(layoutFor("posters", null, undefined)).toBe("posters");
+  });
+
+  it("knows the layouts", () => {
+    expect(isListLayout("compact")).toBe(true);
+    expect(isListLayout("grid")).toBe(false);
+    expect(isListLayout(undefined)).toBe(false);
   });
 });
 

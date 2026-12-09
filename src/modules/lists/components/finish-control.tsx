@@ -27,37 +27,41 @@ const pill = "h-7 w-fit max-w-full px-2.5";
  * list; the list may remember that choice, but nothing happens before "Kaydet". The mark is a row of the
  * person's diary. A marked item shows its latest day and opens the same dialog to change that day, log it
  * again (a rewatch: another diary row) or take the mark off. One finished in a shared list links there
- * (its progress is kept in that list).
+ * (its progress is kept in that list). `compact`: the button is only an icon (compact rows).
  */
-export function FinishControl({ item, remembered }: { item: Item; remembered: boolean | null }) {
+export function FinishControl({ item, remembered, compact = false }: { item: Item; remembered: boolean | null; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const label = progressLabel("completed", item.media.mediaType);
   const finish = item.finish;
 
   if (finish && !finish.marked && finish.entryId) {
+    const text = `${label} · ${finish.challengeTitle}`;
     return (
       <Link
         href={`/entries/${finish.entryId}`}
         title={`“${finish.challengeTitle}” listesinde bitirdin`}
-        className={cn(buttonVariants({ size: "sm" }), pill)}
+        aria-label={compact ? text : undefined}
+        className={cn(buttonVariants({ size: compact ? "icon" : "sm" }), compact ? "size-8 shrink-0" : pill)}
       >
-        <Check /> <span className="min-w-0 truncate">{`${label} · ${finish.challengeTitle}`}</span>
+        <Check /> {compact ? null : <span className="min-w-0 truncate">{text}</span>}
       </Link>
     );
   }
+  const text = finish?.finishedAt ? `${label} · ${formatShortDate(finish.finishedAt)}` : label;
   return (
     <>
       <Button
         type="button"
-        size="sm"
+        size={compact ? "icon" : "sm"}
         variant={finish ? "default" : "outline"}
         aria-pressed={finish !== null}
         onClick={() => setOpen(true)}
-        title={finish ? "Günü değiştir ya da işareti kaldır" : undefined}
-        className={pill}
+        title={compact ? text : finish ? "Günü değiştir ya da işareti kaldır" : undefined}
+        aria-label={compact ? label : undefined}
+        className={compact ? "size-8 shrink-0" : pill}
       >
-        {finish ? <Check /> : <Circle />} {finish?.finishedAt ? `${label} · ${formatShortDate(finish.finishedAt)}` : label}
+        {finish ? <Check /> : <Circle />} {compact ? null : text}
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} labelledBy={headingId}>
         <FinishForm item={item} label={label} remembered={remembered} headingId={headingId} close={() => setOpen(false)} />

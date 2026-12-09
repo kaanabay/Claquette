@@ -1,17 +1,18 @@
 import "server-only";
 import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { db, type Executor, type Transaction } from "@/db";
-import { diaryEntries, listItems, lists, mediaItems, users } from "@/db/schema";
+import { diaryEntries, listItems, listLayoutChoices, lists, mediaItems, users } from "@/db/schema";
 import { AppError, type BatchResult } from "@/lib/action-state";
 import { isUuid } from "@/lib/utils";
 import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
 import { titleColumns } from "@/modules/media/columns";
 import { formatTitle } from "@/modules/media/titles";
 import type { SortKey } from "@/modules/media/sort";
-import { isSameItemSet, MAX_LIST_ITEMS, orderLists, type ListsOrder, type ListVisibility } from "./domain";
+import { isSameItemSet, MAX_LIST_ITEMS, orderLists, type ListLayout, type ListsOrder, type ListVisibility } from "./domain";
 import { isRewatch, type DiarySnapshot } from "@/modules/diary/domain";
 import { entriesFor, restoreDiaryEntries, snapshotOf } from "@/modules/diary/service";
 import { rememberedChoice } from "./finishes";
+import { listSeenBy } from "./queries";
 
 export type ListFields = { title: string; description: string | null; visibility: ListVisibility; isRanked: boolean };
 
@@ -57,6 +58,25 @@ export async function createList(userId: string, fields: ListFields): Promise<st
 export async function updateList(userId: string, listId: string, fields: Partial<ListFields & { sort: SortKey }>): Promise<void> {
   await requireOwnList(userId, listId);
   await db.update(lists).set(fields).where(eq(lists.id, listId));
+}
+
+/**
+ * How the list's items look. The owner's pick is what everyone sees first (not a change to the list:
+ * "Son değişen" stays). A visitor keeps their own pick; picking the owner's again follows the owner.
+ */
+export async function setListLayout(userId: string, listId: string, layout: ListLayout): Promise<void> {
+  const list = await listSeenBy(userId, listId);
+  if (!list) throw notFound();
+  if (list.ownerId === userId) {
+    await db.update(lists).set({ layout, updatedAt: sql`${lists.updatedAt}` }).where(eq(lists.id, listId));
+  } else if (layout === list.layout) {
+    await db.delete(listLayoutChoices).where(and(eq(listLayoutChoices.userId, userId), eq(listLayoutChoices.listId, listId)));
+  } else {
+    await db
+      .insert(listLayoutChoices)
+      .values({ userId, listId, layout })
+      .onConflictDoUpdate({ target: [listLayoutChoices.userId, listLayoutChoices.listId], set: { layout } });
+  }
 }
 
 /** Into the owner's archive (folded at the bottom of "Listelerim") or back out; nothing else about the list changes. */
