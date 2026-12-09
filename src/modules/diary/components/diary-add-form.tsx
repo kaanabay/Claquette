@@ -5,9 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Checkbox, Input, Label, Textarea } from "@/components/ui/fields";
 import { FieldError, FormMessage } from "@/components/ui/form-message";
 import { FreshAfterSubmit } from "@/components/ui/fresh-after-submit";
-import { highlight } from "@/components/ui/highlight";
+import { announceAdded } from "@/components/ui/highlight";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { toast } from "@/components/ui/toaster";
 import { useFieldId } from "@/components/ui/use-field-id";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { toDayValue } from "@/lib/short-date";
@@ -42,12 +41,12 @@ function DiaryAddFormInner({ mediaTypes, picks }: Props) {
   const announced = useRef(state);
   const fid = useFieldId();
 
-  // Announce a clean run and point out the new rows. Once: effects run again when a hidden route is shown again.
+  // Announce a clean run and light up the new rows where they are; the page stays put, "Göster" goes to
+  // them. Once: effects run again when a hidden route is shown again.
   useEffect(() => {
     if (!state?.success || announced.current === state) return;
     announced.current = state;
-    toast(state.success);
-    highlight(state.created ?? []);
+    announceAdded(state.success, state.created ?? []);
   }, [state]);
 
   // After a clean run start over; after a partial one keep the failed items, so they can be fixed or dropped.
@@ -71,6 +70,7 @@ function DiaryAddFormInner({ mediaTypes, picks }: Props) {
         onManualChange={setManualFilled}
         picks={picks}
         manualKey={manualKey}
+        rememberAs="diary"
       />
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor={fid("day")} className="text-sm font-normal text-muted-foreground">

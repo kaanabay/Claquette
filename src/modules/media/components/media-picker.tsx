@@ -13,6 +13,7 @@ import { externalKey, titleKey, type ExistingMedia } from "../keys";
 import { allTitles, formatTitle, nativeTitle } from "../titles";
 import type { MediaSearchResult, PersonResult, SeasonOption } from "../providers/types";
 import { MAX_BATCH, pickFromCatalog, type CatalogPick, type MediaTypeOption, type PickedItem } from "../types";
+import { rememberType, useRememberedType } from "../remembered-type";
 import { MediaCover } from "./media-cover";
 
 type Mode = "search" | "picks" | "manual";
@@ -117,6 +118,7 @@ export function MediaPicker({
   existing = NO_EXISTING,
   manualKey = 0,
   autoFocus = false,
+  rememberAs,
 }: {
   mediaTypes: MediaTypeOption[];
   errors: Record<string, string[] | undefined>;
@@ -133,15 +135,21 @@ export function MediaPicker({
   manualKey?: number;
   /** Puts the cursor in the search box: the user just asked to add something. */
   autoFocus?: boolean;
+  /** Where the chosen type is remembered (e.g. `list:<id>`): the form starts on it next time. */
+  rememberAs?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const [typeSlug, setTypeSlug] = useState(picked[0]?.mediaType ?? mediaTypes[0]?.slug ?? "");
+  // The type shown: chosen here, else the one in the basket, else the remembered one, else the first.
+  const remembered = useRememberedType(rememberAs);
+  const [chosen, setChosen] = useState<string | null>(picked[0]?.mediaType ?? null);
+  const typeSlug = [chosen, remembered].find((slug) => mediaTypes.some((option) => option.slug === slug)) ?? mediaTypes[0]?.slug ?? "";
   const type = mediaTypes.find((option) => option.slug === typeSlug) ?? mediaTypes[0];
   const canSearch = (type?.sources.length ?? 0) > 0;
-  const [mode, setMode] = useState<Mode>(canSearch ? "search" : "manual");
+  // A type without sources shows the manual fields (`effectiveMode`), whichever type the form starts on.
+  const [mode, setMode] = useState<Mode>("search");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<SearchState>(NO_SEARCH);
   // Seasons of series results, fetched when first opened.
@@ -208,7 +216,8 @@ export function MediaPicker({
 
   function chooseType(slug: string) {
     const next = mediaTypes.find((option) => option.slug === slug);
-    setTypeSlug(slug);
+    setChosen(slug);
+    rememberType(rememberAs, slug);
     setSearch(NO_SEARCH);
     setManualSeed("");
     setMode(next && next.sources.length > 0 ? "search" : "manual");

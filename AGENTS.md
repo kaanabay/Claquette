@@ -67,7 +67,9 @@ Rules that keep this codebase working:
 - A page reused with different search params keeps its client state: key forms by those params (the URL's,
   not data derived from them, or a `refresh()` remounts the form and drops its action state).
 - Forms that add media hold the picks with `useBasket` + `MediaPicker` and read them with `readMediaToAdd`;
-  services add items one by one and return a `BatchResult`, so one failure doesn't block the rest.
+  services add items one by one and return a `BatchResult`, so one failure doesn't block the rest. Give the picker
+  `rememberAs` (per list, the diary, a shared list) so it opens on the type last picked there (`useRememberedType`). A
+  form that stays open announces with `announceAdded`: it lights up the new rows where they are and never scrolls.
 - Wherever an item shows, the viewer can put it on one of their lists ("Listeme ekle"): `EntryCard` offers it
   itself, other item markup ends its row with `AddToListMenu` (`src/modules/lists/components/add-to-list.tsx`,
   given the catalog item's id), and an existing menu takes `ListTargets`. The lists (archived ones left out) come

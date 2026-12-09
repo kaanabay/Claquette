@@ -186,6 +186,7 @@ function SuggestFormInner({
             existing={existing}
             manualKey={manualKey}
             autoFocus={autoFocus}
+            rememberAs={`challenge:${challengeId}`}
           />
         </CardContent>
       </Card>

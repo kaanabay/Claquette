@@ -5,9 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Input, Label, Textarea } from "@/components/ui/fields";
 import { FieldError, FormMessage } from "@/components/ui/form-message";
 import { FreshAfterSubmit } from "@/components/ui/fresh-after-submit";
-import { highlight } from "@/components/ui/highlight";
+import { announceAdded } from "@/components/ui/highlight";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { toast } from "@/components/ui/toaster";
 import { useFieldId } from "@/components/ui/use-field-id";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { toDayValue } from "@/lib/short-date";
@@ -37,13 +36,13 @@ function AddListItemFormInner({ listId, mediaTypes, existing }: Props) {
   const announced = useRef(state);
   const fid = useFieldId();
 
-  // Announce a clean run and point out the new rows. Once: effects run again when a hidden route
+  // Announce a clean run and light up the new rows where they are; the page stays put (the form is
+  // still open for the next one), "Göster" goes to them. Once: effects run again when a hidden route
   // is shown again.
   useEffect(() => {
     if (!state?.success || announced.current === state) return;
     announced.current = state;
-    toast(state.success);
-    highlight(state.created ?? []);
+    announceAdded(state.success, state.created ?? []);
   }, [state]);
 
   // Drop what went in. After a clean run start over with an empty picker; after a partial one
@@ -69,6 +68,7 @@ function AddListItemFormInner({ listId, mediaTypes, existing }: Props) {
         onManualChange={setManualFilled}
         existing={existing}
         manualKey={manualKey}
+        rememberAs={`list:${listId}`}
       />
       <div className={cn("flex flex-col gap-2", count > 1 && "hidden")}>
         <Textarea
