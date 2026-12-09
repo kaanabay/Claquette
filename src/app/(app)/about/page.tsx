@@ -165,6 +165,12 @@ export default function AboutPage() {
             paylaşılmaz. Reklam ya da kullanım takibi aracı yoktur; tek çerez oturum çerezidir.
           </li>
           <li>
+            <span className="text-foreground">Profil fotoğrafı:</span> yüklediğin fotoğrafın ortası tarayıcında kare kesilip
+            küçültülür (256 piksel); fotoğraf dosyasındaki konum gibi bilgiler bu sırada silinir. Bu küçük kopya bu uygulamanın
+            veritabanında saklanır, başka bir servise gitmez. Onu yalnız seninle aynı grupta olanlar (ve site yöneticisi) görür;
+            kaldırınca silinir.
+          </li>
+          <li>
             <span className="text-foreground">Kişisel listelerin görünürlüğü:</span> herkese açık bir listeyi linki olan herkes
             görebilir ama arama motorlarına kapalıdır. “Kişilerim” listesini yalnız seninle aynı grupta olanlar giriş yaparak görür;
             başka biri linki açarsa liste yokmuş gibi görünür, link önizlemesi de bir şey göstermez. Gizli listeleri yalnızca sahibi

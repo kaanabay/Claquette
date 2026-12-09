@@ -9,7 +9,14 @@ export async function getAdminOverview(viewerId: string) {
   const [groupRows, userRows, memberCounts, listCounts, memberships] = await Promise.all([
     db.select({ id: groups.id, name: groups.name, createdAt: groups.createdAt }).from(groups).orderBy(asc(groups.name)),
     db
-      .select({ id: users.id, name: users.name, username: users.username, email: users.email, createdAt: users.createdAt })
+      .select({
+        id: users.id,
+        name: users.name,
+        username: users.username,
+        email: users.email,
+        avatar: users.avatarVersion,
+        createdAt: users.createdAt,
+      })
       .from(users)
       .orderBy(asc(users.name)),
     db.select({ groupId: groupMembers.groupId, total: count() }).from(groupMembers).groupBy(groupMembers.groupId),

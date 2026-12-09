@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { boardNotes, challenges, entries, groupMembers, groups, mediaItems, notes, pushSubscriptions, users } from "@/db/schema";
+import { avatars, boardNotes, challenges, entries, groupMembers, groups, mediaItems, notes, pushSubscriptions, users } from "@/db/schema";
 import { loadDiary } from "@/modules/diary/queries";
 import { listMyLists, loadFinishedShelf } from "@/modules/lists/queries";
 import { titleColumns } from "@/modules/media/columns";
@@ -19,7 +19,7 @@ const author = alias(users, "author");
  * the shared lists and boards of every group they are in, and the notes they wrote.
  */
 export async function loadAccountData(userId: string): Promise<AccountData> {
-  const [[user], myLists, memberships, pushChoices, pushDevices] = await Promise.all([
+  const [[user], myLists, memberships, pushChoices, pushDevices, [photo]] = await Promise.all([
     db.select({ name: users.name, username: users.username, email: users.email, joinedAt: users.createdAt, country: users.country }).from(users).where(eq(users.id, userId)),
     listMyLists(userId),
     db
@@ -34,6 +34,7 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.userId, userId))
       .orderBy(asc(pushSubscriptions.createdAt)),
+    db.select({ contentType: avatars.contentType, image: avatars.image }).from(avatars).where(eq(avatars.userId, userId)),
   ]);
   const groupIds = memberships.map((group) => group.id);
 
@@ -102,6 +103,7 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       country: user?.country ?? null,
       phoneNotifications: { ...pushChoices, devices: pushDevices },
     },
+    photo: photo ? { contentType: photo.contentType, bytes: new Uint8Array(photo.image) } : null,
     personalLists: myLists.flatMap((list, i) => {
       const doc = personalDocs[i];
       return doc ? [{ doc, visibility: list.visibility }] : [];

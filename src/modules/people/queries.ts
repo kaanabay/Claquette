@@ -1,9 +1,10 @@
 import "server-only";
 import { and, avg, count, desc, eq, inArray, max, ne, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { alias, type PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   activities,
+  avatars,
   challengeParticipants,
   challenges,
   entries,
@@ -41,7 +42,13 @@ export async function getPeoplePage(viewerId: string) {
   const groupIds = mine.map((row) => row.groupId);
 
   const members = await db
-    .select({ userId: groupMembers.userId, groupId: groupMembers.groupId, name: users.name, username: users.username })
+    .select({
+      userId: groupMembers.userId,
+      groupId: groupMembers.groupId,
+      name: users.name,
+      username: users.username,
+      avatar: users.avatarVersion,
+    })
     .from(groupMembers)
     .innerJoin(users, eq(users.id, groupMembers.userId))
     .where(and(inArray(groupMembers.groupId, groupIds), ne(groupMembers.userId, viewerId)));
@@ -80,6 +87,7 @@ export async function getPeoplePage(viewerId: string) {
         id,
         name: rows[0].name,
         username: rows[0].username,
+        avatar: rows[0].avatar,
         groups: groupList,
         sharedLists: sharedLists.find((row) => row.userId === id)?.total ?? 0,
         lastActiveAt: lastActive.find((row) => row.actorId === id)?.at ?? null,
@@ -110,7 +118,7 @@ export async function getProfileName(viewerId: string, personId: string): Promis
 
 async function profileAccess(viewerId: string, personId: string) {
   const [person] = await db
-    .select({ id: users.id, name: users.name, username: users.username, joinedAt: users.createdAt })
+    .select({ id: users.id, name: users.name, username: users.username, avatar: users.avatarVersion, joinedAt: users.createdAt })
     .from(users)
     .where(eq(users.id, personId))
     .limit(1);
@@ -285,3 +293,37 @@ export async function getProfilePage(viewerId: string, personId: string) {
 }
 
 export type ProfilePageData = NonNullable<Awaited<ReturnType<typeof getProfilePage>>>;
+
+/** How many groups two people share. */
+async function sharedGroupCount(userId: string, otherId: string): Promise<number> {
+  const other = alias(groupMembers, "other_member");
+  const [row] = await db
+    .select({ count: count() })
+    .from(groupMembers)
+    .innerJoin(other, and(eq(other.groupId, groupMembers.groupId), eq(other.userId, otherId)))
+    .where(eq(groupMembers.userId, userId));
+  return row?.count ?? 0;
+}
+
+/**
+ * The person's profile photo for someone who may see their profile (`canViewProfile`); null otherwise, as
+ * when there is none.
+ */
+export async function loadAvatar(viewerId: string, personId: string) {
+  if (viewerId !== personId) {
+    const [shared, siteAdmin] = await Promise.all([sharedGroupCount(viewerId, personId), isSiteAdmin(viewerId)]);
+    if (!canViewProfile({ viewerId, personId, sharedGroups: shared, viewerIsSiteAdmin: siteAdmin })) return null;
+  }
+  const [row] = await db
+    .select({ image: avatars.image, contentType: avatars.contentType })
+    .from(avatars)
+    .where(eq(avatars.userId, personId))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The person's own photo version (the user menu, "Hesabım"); null without a photo. */
+export async function getAvatarVersion(userId: string): Promise<string | null> {
+  const [row] = await db.select({ version: users.avatarVersion }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.version ?? null;
+}

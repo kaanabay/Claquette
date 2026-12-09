@@ -63,6 +63,7 @@ export async function getGroupPage(userId: string, groupId: string) {
         userId: groupMembers.userId,
         name: users.name,
         username: users.username,
+        avatar: users.avatarVersion,
         role: groupMembers.role,
         joinedAt: groupMembers.joinedAt,
       })
@@ -101,7 +102,13 @@ export async function getGroupSettings(userId: string, groupId: string) {
   const [[group], members] = await Promise.all([
     db.select({ id: groups.id, name: groups.name, description: groups.description }).from(groups).where(eq(groups.id, groupId)),
     db
-      .select({ userId: groupMembers.userId, name: users.name, username: users.username, role: groupMembers.role })
+      .select({
+        userId: groupMembers.userId,
+        name: users.name,
+        username: users.username,
+        avatar: users.avatarVersion,
+        role: groupMembers.role,
+      })
       .from(groupMembers)
       .innerJoin(users, eq(users.id, groupMembers.userId))
       .where(eq(groupMembers.groupId, groupId))

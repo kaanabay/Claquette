@@ -14,6 +14,8 @@ export type NotificationItem = {
   actorId: string | null;
   /** First name of whoever did it; null when the app did it by itself. */
   actor: string | null;
+  /** The actor's photo version. */
+  actorAvatar: string | null;
   text: string;
   /** The list (or group) it happened in. */
   context: string;
@@ -43,6 +45,7 @@ export async function getNotifications(userId: string, options: { before?: Date 
       entryId: activities.entryId,
       actorId: activities.actorId,
       actorName: actorUser.name,
+      actorAvatar: actorUser.avatarVersion,
       suggestedFor: entries.suggestedFor,
     })
     .from(activities)
@@ -101,6 +104,7 @@ export async function getNotifications(userId: string, options: { before?: Date 
       id: row.id,
       actorId: row.actorId,
       actor,
+      actorAvatar: row.actorAvatar,
       text,
       context: row.challengeTitle ?? row.groupName,
       href: notificationHref(row),

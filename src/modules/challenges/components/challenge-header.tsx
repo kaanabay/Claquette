@@ -147,7 +147,7 @@ export function ChallengeHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-        <AvatarStack people={active.map((participant) => ({ id: participant.userId, name: participant.name }))} hrefFor={profileHref} />
+        <AvatarStack people={active.map((participant) => ({ id: participant.userId, name: participant.name, avatar: participant.avatar }))} hrefFor={profileHref} />
         <span>
           {strategy.key === "rotation" && active.length > 1
             ? `Sıra: ${active.map((participant) => participant.name).join(" → ")}`

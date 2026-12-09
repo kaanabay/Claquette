@@ -37,7 +37,7 @@ export function MemberRow({ groupId, member }: { groupId: string; member: GroupS
   return (
     <li className="flex flex-col gap-2 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
       <span className="flex min-w-0 items-center gap-3 text-sm">
-        <Avatar name={member.name} seed={member.userId} />
+        <Avatar name={member.name} seed={member.userId} avatar={member.avatar} />
         <span className="min-w-0">
           <span className="block truncate font-medium">
             {member.name}

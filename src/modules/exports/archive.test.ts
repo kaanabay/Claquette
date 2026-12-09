@@ -141,5 +141,14 @@ describe("buildAccountArchive", () => {
       devices: [{ label: "Android · Chrome", addedAt: "2026-12-06T09:00:00.000Z" }],
     });
     expect(json.groups[0].lists[0].items[0].myRating).toBe(9);
+    expect(json.photo).toBeUndefined();
+  });
+
+  it("adds the profile photo as a file of its own", () => {
+    const bytes = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+    const withPhoto = unzipSync(buildAccountArchive({ ...data, photo: { contentType: "image/webp", bytes } }));
+    expect(withPhoto["profil-fotografi.webp"]).toEqual(bytes);
+    expect(strFromU8(withPhoto["BENIOKU.txt"])).toContain("profil-fotografi");
+    expect(JSON.parse(strFromU8(withPhoto["veriler.json"])).photo).toBeUndefined();
   });
 });

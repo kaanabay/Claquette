@@ -230,7 +230,7 @@ export function PeopleProgress({ people, mediaType }: { people: EntryPageData["p
       {people.map((person) => (
         <li key={person.userId} className="flex items-center justify-between gap-3 text-sm">
           <span className="flex min-w-0 items-center gap-2">
-            <Avatar name={person.name} seed={person.userId} className="size-6 text-[10px]" />
+            <Avatar name={person.name} seed={person.userId} avatar={person.avatar} className="size-6 text-[10px]" />
             <PersonLink id={person.userId} name={person.name} className="truncate" />
           </span>
           <span className="shrink-0 text-xs text-muted-foreground">
@@ -267,7 +267,7 @@ export function NotesSection({ entryId, notes, userId }: { entryId: string; note
             <li key={note.id} className="rounded-xl border bg-card p-3">
               <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="flex flex-wrap items-center gap-2">
-                  <Avatar name={note.authorName} seed={note.authorId} className="size-6 text-[10px]" />
+                  <Avatar name={note.authorName} seed={note.authorId} avatar={note.authorAvatar} className="size-6 text-[10px]" />
                   <span className="font-medium text-foreground">{note.authorName}</span>
                   <span>{timeAgo(note.createdAt)}</span>
                   {note.visibility === "private" ? (

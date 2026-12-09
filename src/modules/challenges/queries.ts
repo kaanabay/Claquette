@@ -51,6 +51,7 @@ export async function getChallengePage(userId: string, challengeId: string) {
           .select({
             pickerId: roundAssignments.pickerId,
             pickerName: picker.name,
+            pickerAvatar: picker.avatarVersion,
             recipientId: roundAssignments.recipientId,
             recipientName: assignee.name,
           })

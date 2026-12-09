@@ -59,7 +59,7 @@ export type EntryCard = {
     creators: string[];
     imageUrl: string | null;
   };
-  suggestedBy: { id: string; name: string } | null;
+  suggestedBy: { id: string; name: string; avatar: string | null } | null;
   suggestedFor: { id: string; name: string } | null;
   pitch: string | null;
   createdAt: Date;
@@ -115,6 +115,7 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
       imageUrl: mediaItems.imageUrl,
       suggestedById: entries.suggestedBy,
       suggestedByName: suggester.name,
+      suggestedByAvatar: suggester.avatarVersion,
       suggestedForId: entries.suggestedFor,
       suggestedForName: recipient.name,
       pitch: entries.pitch,
@@ -242,7 +243,8 @@ export async function loadEntryCards(userId: string, where: SQL | undefined, lim
         creators: row.creators,
         imageUrl: row.imageUrl,
       },
-      suggestedBy: row.suggestedById && row.suggestedByName ? { id: row.suggestedById, name: row.suggestedByName } : null,
+      suggestedBy:
+        row.suggestedById && row.suggestedByName ? { id: row.suggestedById, name: row.suggestedByName, avatar: row.suggestedByAvatar } : null,
       suggestedFor: row.suggestedForId && row.suggestedForName ? { id: row.suggestedForId, name: row.suggestedForName } : null,
       pitch: row.pitch,
       createdAt: row.createdAt,
@@ -318,6 +320,7 @@ export async function getEntryPage(userId: string, entryId: string) {
         rating: entryProgress.rating,
         completedAt: entryProgress.completedAt,
         name: users.name,
+        avatar: users.avatarVersion,
       })
       .from(entryProgress)
       .innerJoin(users, eq(users.id, entryProgress.userId))
@@ -331,6 +334,7 @@ export async function getEntryPage(userId: string, entryId: string) {
         createdAt: notes.createdAt,
         authorId: notes.authorId,
         authorName: users.name,
+        authorAvatar: users.avatarVersion,
       })
       .from(notes)
       .innerJoin(users, eq(users.id, notes.authorId))
@@ -398,10 +402,15 @@ export async function getEntryPage(userId: string, entryId: string) {
   const progressById = new Map(progressRows.map((progress) => [progress.userId, progress]));
   const people = participants
     .filter((participant) => participant.isActive || progressById.has(participant.userId))
-    .map((participant) => ({ userId: participant.userId, name: participant.name, progress: progressById.get(participant.userId) ?? null }));
+    .map((participant) => ({
+      userId: participant.userId,
+      name: participant.name,
+      avatar: participant.avatar,
+      progress: progressById.get(participant.userId) ?? null,
+    }));
   for (const progress of progressRows) {
     if (!people.some((person) => person.userId === progress.userId)) {
-      people.push({ userId: progress.userId, name: progress.name, progress });
+      people.push({ userId: progress.userId, name: progress.name, avatar: progress.avatar, progress });
     }
   }
 

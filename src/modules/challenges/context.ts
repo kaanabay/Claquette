@@ -19,7 +19,15 @@ export async function loadChallenge(challengeId: string, executor: Executor = db
   return row ?? null;
 }
 
-export type ParticipantRow = { userId: string; position: number; isActive: boolean; name: string; username: string | null };
+export type ParticipantRow = {
+  userId: string;
+  position: number;
+  isActive: boolean;
+  name: string;
+  username: string | null;
+  /** Photo version. */
+  avatar: string | null;
+};
 
 export async function listParticipants(challengeId: string, executor: Executor = db): Promise<ParticipantRow[]> {
   return executor
@@ -29,6 +37,7 @@ export async function listParticipants(challengeId: string, executor: Executor =
       isActive: challengeParticipants.isActive,
       name: users.name,
       username: users.username,
+      avatar: users.avatarVersion,
     })
     .from(challengeParticipants)
     .innerJoin(users, eq(users.id, challengeParticipants.userId))

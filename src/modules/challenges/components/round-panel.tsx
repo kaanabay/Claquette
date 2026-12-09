@@ -54,7 +54,7 @@ export function RoundPanel({ data }: { data: ChallengePageData }) {
                 className="flex flex-col gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
               >
                 <span className="flex items-center gap-2">
-                  <Avatar name={assignment.pickerName} seed={assignment.pickerId} className="size-6 text-[10px]" />
+                  <Avatar name={assignment.pickerName} seed={assignment.pickerId} avatar={assignment.pickerAvatar} className="size-6 text-[10px]" />
                   <span className="font-medium">{assignment.pickerName}</span>
                   <ArrowRight className="size-3.5 text-muted-foreground" />
                   <span>{assignment.recipientName ?? "Tüm grup"}</span>

@@ -27,7 +27,7 @@ export function ActivityFeed({ items, context = "group" }: { items: ActivityItem
         return (
           <li key={item.id} className="flex gap-3">
             {item.actorName && item.actorId ? (
-              <Avatar name={item.actorName} seed={item.actorId} className="size-7 text-[10px]" />
+              <Avatar name={item.actorName} seed={item.actorId} avatar={item.actorAvatar} className="size-7 text-[10px]" />
             ) : (
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs" aria-hidden>
                 🎬

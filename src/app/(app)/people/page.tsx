@@ -60,7 +60,7 @@ async function People() {
                     href={profileHref(person.id)}
                     className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs transition-colors hover:border-primary/60"
                   >
-                    <Avatar name={person.name} seed={person.id} />
+                    <Avatar name={person.name} seed={person.id} avatar={person.avatar} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{person.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">

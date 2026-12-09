@@ -123,7 +123,7 @@ export function selectableRounds(
 }
 
 type Viewer = { id: string; isParticipant: boolean; isAdmin: boolean };
-type ParticipantRow = { userId: string; name: string; position: number; isActive: boolean };
+type ParticipantRow = { userId: string; name: string; avatar: string | null; position: number; isActive: boolean };
 
 /**
  * The rounds of a list without planning, as the page shows them: the current one, those ahead (on a
@@ -142,6 +142,7 @@ export async function loadTimeline(
   const cadence = cadenceOf(challenge);
   const active = participants.filter((participant) => participant.isActive).map(({ userId, position }) => ({ userId, position }));
   const names = new Map(participants.map((participant) => [participant.userId, participant.name]));
+  const avatars = new Map(participants.map((participant) => [participant.userId, participant.avatar]));
   const position = (userId: string) => participants.find((participant) => participant.userId === userId)?.position ?? Infinity;
   const inPlay = cards.filter((card) => card.state.category !== "dropped");
   const filledByRound = new Map<string, number>();
@@ -188,6 +189,7 @@ export async function loadTimeline(
           key: slotKey(slot),
           pickerId: slot.pickerId,
           pickerName: names.get(slot.pickerId) ?? "?",
+          pickerAvatar: avatars.get(slot.pickerId) ?? null,
           recipientId: slot.recipientId,
           recipientName: slot.recipientId ? (names.get(slot.recipientId) ?? "?") : null,
           entries: slot.entries,

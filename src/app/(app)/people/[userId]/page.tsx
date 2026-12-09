@@ -59,7 +59,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
     <div className="flex flex-col gap-8">
       <BackLink href="/people">Kişiler</BackLink>
       <header className="flex items-center gap-4">
-        <Avatar name={person.name} seed={person.id} className="size-16 text-lg" />
+        <Avatar name={person.name} seed={person.id} avatar={person.avatar} className="size-16 text-lg" />
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{person.name}</h1>
           <p className="text-sm text-muted-foreground">

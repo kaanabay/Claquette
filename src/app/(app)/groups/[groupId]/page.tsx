@@ -57,7 +57,7 @@ async function Group({ params }: Pick<PageProps<"/groups/[groupId]">, "params">)
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{group.name}</h1>
             {group.description ? <p className="mt-1 text-muted-foreground">{group.description}</p> : null}
             <div className="mt-3 flex items-center gap-3 text-sm text-muted-foreground">
-              <AvatarStack people={members.map((member) => ({ id: member.userId, name: member.name }))} hrefFor={profileHref} />
+              <AvatarStack people={members.map((member) => ({ id: member.userId, name: member.name, avatar: member.avatar }))} hrefFor={profileHref} />
               {members.length} üye
             </div>
           </div>
@@ -141,7 +141,7 @@ async function Group({ params }: Pick<PageProps<"/groups/[groupId]">, "params">)
               <ul className="flex flex-col gap-3">
                 {members.map((member) => (
                   <li key={member.userId} className="flex items-center gap-3 text-sm">
-                    <Avatar name={member.name} seed={member.userId} />
+                    <Avatar name={member.name} seed={member.userId} avatar={member.avatar} />
                     <span className="min-w-0 flex-1">
                       <PersonLink id={member.userId} name={member.name} className="block truncate font-medium" />
                       {member.username ? <span className="block text-xs text-muted-foreground">@{member.username}</span> : null}

@@ -11,7 +11,9 @@ import { ChangePasswordForm } from "@/modules/auth/components/change-password-fo
 import { getProfile } from "@/modules/auth/queries";
 import { requireUser } from "@/modules/auth/session";
 import { todayIn } from "@/modules/challenges/domain/cadence";
+import { AvatarForm } from "@/modules/people/components/avatar-form";
 import { profileHref } from "@/modules/people/components/person-link";
+import { getAvatarVersion } from "@/modules/people/queries";
 import { PushSettings } from "@/modules/push/components/push-settings";
 import { getPushPanel } from "@/modules/push/queries";
 import { CountryForm } from "@/modules/watch/components/country-form";
@@ -30,10 +32,11 @@ export default function AccountPage() {
 
 async function Account() {
   const user = await requireUser();
-  const [profile, country, push] = await Promise.all([
+  const [profile, country, push, avatar] = await Promise.all([
     getProfile(user.id),
     getCountrySetting(user.id, (await headers()).get(COUNTRY_HEADER)),
     getPushPanel(user.id),
+    getAvatarVersion(user.id),
   ]);
 
   return (
@@ -50,8 +53,13 @@ async function Account() {
               .join(" · ")}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Link href={profileHref(user.id)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <CardContent className="flex flex-col gap-4">
+          <AvatarForm userId={user.id} name={user.name} avatar={avatar} />
+          <p className="text-xs text-muted-foreground">
+            Profil fotoğrafını gruplarındaki kişiler görür. Fotoğrafın ortası tarayıcında kare kesilip küçültülür (256 piksel), sonra
+            Claquette’in veritabanında saklanır; fotoğraf dosyasındaki konum gibi bilgiler bu sırada silinir. Kaldırınca fotoğraf da silinir.
+          </p>
+          <Link href={profileHref(user.id)} className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}>
             <UserRound /> Profilim
           </Link>
         </CardContent>
@@ -119,6 +127,7 @@ async function Account() {
           <ul className="flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
             <li>Kişisel listelerin ve üyesi olduğun gruplardaki ortak listelerin, kendi durumun ve puanınla</li>
             <li>Ögelere yazdığın notlar (yalnız sana görünenler dahil) ve panolardaki notlar</li>
+            <li>Profil fotoğrafın, yüklediysen</li>
             <li>Hepsi tek bir Excel çalışma kitabında (her liste ayrı sayfada), ayrıca liste liste CSV ve metin dosyaları ile programların okuyabileceği bir JSON</li>
           </ul>
           <a href="/account/export" download className={buttonVariants({ className: "self-start" })}>

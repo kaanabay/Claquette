@@ -86,7 +86,14 @@ function RoundRow({ round, data }: { round: RoundView; data: ChallengePageData }
         {usesAssignments || round.items.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2">
             {round.slots.map((slot) => (
-              <PickRow key={slot.key} pickerId={slot.pickerId} pickerName={slot.pickerName} recipientName={slot.recipientName} entries={slot.entries}>
+              <PickRow
+                key={slot.key}
+                pickerId={slot.pickerId}
+                pickerName={slot.pickerName}
+                pickerAvatar={slot.pickerAvatar}
+                recipientName={slot.recipientName}
+                entries={slot.entries}
+              >
                 {slot.add === "own" ? (
                   <Link href={addHref()} className={buttonVariants({ variant: slot.entries.length > 0 ? "ghost" : "outline", size: "sm" })}>
                     <Plus /> {past ? "Ekle" : "Öner"}
@@ -109,6 +116,7 @@ function RoundRow({ round, data }: { round: RoundView; data: ChallengePageData }
                 key={card.id}
                 pickerId={card.suggestedBy?.id ?? card.id}
                 pickerName={card.suggestedBy?.name ?? "Silinmiş kullanıcı"}
+                pickerAvatar={card.suggestedBy?.avatar}
                 recipientName={card.suggestedFor?.name ?? null}
                 entries={[card]}
               />
@@ -126,12 +134,14 @@ function RoundRow({ round, data }: { round: RoundView; data: ChallengePageData }
 function PickRow({
   pickerId,
   pickerName,
+  pickerAvatar,
   recipientName,
   entries,
   children,
 }: {
   pickerId: string;
   pickerName: string;
+  pickerAvatar?: string | null;
   recipientName: string | null;
   entries: EntryCard[];
   children?: React.ReactNode;
@@ -140,7 +150,7 @@ function PickRow({
     <FilterGroup items={entries.map((card) => entryFilterKey(card))}>
       <li className="flex flex-col gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-center gap-2">
-          <Avatar name={pickerName} seed={pickerId} className="size-6 text-[10px]" />
+          <Avatar name={pickerName} seed={pickerId} avatar={pickerAvatar} className="size-6 text-[10px]" />
           <span className="font-medium">{pickerName}</span>
           <ArrowRight className="size-3.5 text-muted-foreground" />
           <span>{recipientName ?? "Tüm grup"}</span>

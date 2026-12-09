@@ -110,6 +110,10 @@ Rules that keep this codebase working:
 - Profiles (`/people/<userId>`, `src/modules/people`) open to whoever shares a group with the person (`canViewProfile`)
   and show only what happened in the viewer's own groups (the site admin: every group); anyone else gets a 404, as if
   the person didn't exist. Link people with `PersonLink` / `profileHref`.
+- People show as `Avatar`: pass `avatar`, the photo's version (`users.avatarVersion`), selected with the name in the
+  same query. Never use Better Auth's `users.image` (the person can set it to any URL through its API). Photos are made
+  square and small in the browser, checked by their bytes (`imageTypeOf`) and served only by `/api/avatars/<id>` to
+  whoever may see the profile.
 - "Listelerim" is in the person's order (`users.lists_order`, `orderLists`; the profile and "Listeme ekle" follow it).
   By hand, places are `lists.position`, written in one statement that leaves `updated_at` alone; a list without a
   place comes first. A personal list's layout (rows, compact, posters) is the owner's `lists.layout`, a signed-in

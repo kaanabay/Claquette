@@ -54,7 +54,11 @@ export type AccountData = {
   diary: DiaryExport[];
   /** Notes the user wrote on items of shared lists (private ones included). */
   notes: { group: string; list: string; item: string; visibility: "private" | "shared"; isSpoiler: boolean; body: string; createdAt: Date }[];
+  /** The profile photo as stored (a file of its own in the ZIP, not in veriler.json); null without one. */
+  photo?: { contentType: string; bytes: Uint8Array } | null;
 };
+
+const PHOTO_EXTENSION: Record<string, string> = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png" };
 
 const stamp = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
@@ -94,6 +98,7 @@ function readme(data: AccountData): string {
     "- pano/<grup>/: grup ve liste panolarındaki notlar.",
     "- notlarim.txt: ögelere yazdığın notlar (yalnız sana görünenler dahil).",
     "- veriler.json: hepsi, programların okuyabileceği biçimde.",
+    ...(data.photo ? ["- profil-fotografi: yüklediğin profil fotoğrafı, saklandığı haliyle."] : []),
     "",
     "İsimler \"Özgün ad (Türkçe ad)\" biçiminde; tarihler Türkiye saatine göre.",
     "Film ve dizi bilgileri TMDB'den, kitap bilgileri Google Books ve Open Library'den, podcast bilgileri Apple Podcasts'ten, albüm ve şarkı bilgileri Apple Music'ten gelir.",
@@ -174,7 +179,9 @@ export function buildAccountArchive(data: AccountData): Uint8Array {
           .map((note) => `${note.item} · ${note.list} (${note.group}) · ${formatDay(note.createdAt)}${note.visibility === "private" ? " · yalnız ben" : ""}\n${note.body}\n`)
           .join("\n")}`,
   );
-  add("veriler.json", `${JSON.stringify(data, null, 2)}\n`);
+  const { photo, ...rest } = data;
+  add("veriler.json", `${JSON.stringify(rest, null, 2)}\n`);
+  if (photo) add(`profil-fotografi.${PHOTO_EXTENSION[photo.contentType] ?? "bin"}`, photo.bytes);
   add("BENIOKU.txt", readme(data));
   return zipSync(files);
 }

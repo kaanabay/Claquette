@@ -180,7 +180,7 @@ export function NotificationBell() {
                 {items.map((item) => (
                   <li key={item.id} className={cn("relative flex gap-3 px-4 py-3 transition-colors hover:bg-muted/60", item.unread && "bg-accent/70")}>
                     {item.actor && item.actorId ? (
-                      <Avatar name={item.actor} seed={item.actorId} className="size-9 text-xs" />
+                      <Avatar name={item.actor} seed={item.actorId} avatar={item.actorAvatar} className="size-9 text-xs" />
                     ) : (
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden>
                         🎬

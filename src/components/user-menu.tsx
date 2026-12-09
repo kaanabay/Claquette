@@ -6,6 +6,7 @@ import { isSiteAdmin } from "@/modules/admin/access";
 import { signOutAction } from "@/modules/auth/actions";
 import { getCurrentUser } from "@/modules/auth/session";
 import { NotificationBell } from "@/modules/notifications/components/notification-bell";
+import { getAvatarVersion } from "@/modules/people/queries";
 
 export async function UserMenu() {
   const user = await getCurrentUser();
@@ -16,7 +17,7 @@ export async function UserMenu() {
       </Link>
     );
   }
-  const admin = await isSiteAdmin(user.id);
+  const [admin, avatar] = await Promise.all([isSiteAdmin(user.id), getAvatarVersion(user.id)]);
   return (
     <div className="flex items-center gap-2 sm:gap-3">
       <NotificationBell />
@@ -30,7 +31,7 @@ export async function UserMenu() {
           <p className="text-sm font-medium leading-tight">{user.name}</p>
           {user.username ? <p className="text-xs text-muted-foreground">@{user.username}</p> : null}
         </div>
-        <Avatar name={user.name} seed={user.id} />
+        <Avatar name={user.name} seed={user.id} avatar={avatar} />
       </Link>
       <form action={signOutAction}>
         <Button type="submit" variant="ghost" size="icon" aria-label="Çıkış yap" title="Çıkış yap">

@@ -20,6 +20,8 @@ export const users = pgTable("users", {
   country: text("country"),
   /** How "Listelerim" orders their lists. */
   listsOrder: listsOrder("lists_order").notNull().default("updated"),
+  /** The profile photo's version (`avatars`), for its address; empty = initials. Not Better Auth's `image`, which the person could set to any URL. */
+  avatarVersion: text("avatar_version"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

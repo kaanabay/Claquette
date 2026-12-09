@@ -65,6 +65,8 @@ export type ActivityItem = {
   createdAt: Date;
   actorId: string | null;
   actorName: string | null;
+  /** The actor's photo version. */
+  actorAvatar: string | null;
   challengeId: string | null;
   challengeTitle: string | null;
   entryId: string | null;
@@ -81,6 +83,7 @@ function selectActivities() {
       createdAt: activities.createdAt,
       actorId: activities.actorId,
       actorName: actor.name,
+      actorAvatar: actor.avatarVersion,
       challengeId: activities.challengeId,
       challengeTitle: challenges.title,
       entryId: activities.entryId,

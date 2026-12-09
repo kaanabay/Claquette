@@ -1,6 +1,6 @@
 # Veri modeli
 
-Şemanın tek gerçek kaynağı `src/db/schema/*.ts`. SQL migration'ları `drizzle/` altında ondan üretiliyor (`npm run db:generate`). 32 tablo var; 5'i Better Auth'a ait.
+Şemanın tek gerçek kaynağı `src/db/schema/*.ts`. SQL migration'ları `drizzle/` altında ondan üretiliyor (`npm run db:generate`). 33 tablo var; 5'i Better Auth'a ait.
 
 Adlandırma: arayüzdeki **ortak liste** kodda ve veritabanında `challenges`; **kişisel liste** `lists`.
 
@@ -36,6 +36,7 @@ erDiagram
   lists ||--o{ list_items : "ögeler"
   lists ||--o{ list_layout_choices : "ziyaretçinin görünümü"
   users ||--o{ list_layout_choices : "seçtiği görünüm"
+  users ||--o| avatars : "profil fotoğrafı"
   media_items ||--o{ list_items : "içerik"
   users ||--o{ diary_entries : "günlüğü"
   media_items ||--o{ diary_entries : "içerik"
@@ -257,12 +258,18 @@ erDiagram
     uuid list_id PK
     enum layout "rows, compact, posters"
   }
+  avatars {
+    text user_id PK
+    bytea image "256 px kare"
+    text content_type "image/webp, image/jpeg, image/png"
+  }
 ```
 
 ## Tablolar
 
 ### Kimlik (Better Auth)
-`users`, `sessions`, `accounts` (şifre hash'i burada), `verifications`, `rate_limits`. Alan adları Better Auth'un beklediği şekilde; uygulama açılırken Better Auth şemayı kontrol ediyor ve eksik alan varsa açık bir hata yazıyor. Kimlikler Better Auth'un ürettiği metin ID'ler, uygulamanın kendi tabloları UUID kullanıyor. `users.country` uygulamanın kendi alanıdır (Better Auth okumaz): kişinin "Nerede izlenir" için seçtiği ülke (ISO 3166-1, ör. `DE`); boşsa ülke her istekte bağlantıdan tahmin edilir ve saklanmaz. `users.lists_order` Listelerim'in sırası (son değişen, elle, yeni açılan ya da başlığa göre; "Listeme ekle" menüsü de buna uyar).
+`users`, `sessions`, `accounts` (şifre hash'i burada), `verifications`, `rate_limits`. Alan adları Better Auth'un beklediği şekilde; uygulama açılırken Better Auth şemayı kontrol ediyor ve eksik alan varsa açık bir hata yazıyor. Kimlikler Better Auth'un ürettiği metin ID'ler, uygulamanın kendi tabloları UUID kullanıyor. `users.country` uygulamanın kendi alanıdır (Better Auth okumaz): kişinin "Nerede izlenir" için seçtiği ülke (ISO 3166-1, ör. `DE`); boşsa ülke her istekte bağlantıdan tahmin edilir ve saklanmaz. `users.lists_order` Listelerim'in sırası (son değişen, elle, yeni açılan ya da başlığa göre; "Listeme ekle" menüsü de buna uyar). `users.avatar_version` profil fotoğrafının sürümü: fotoğrafın adresi bundan kurulur, sayfalar `avatars`'ı okumadan bağlar; boşsa baş harfler gösterilir. Better Auth'un `image` alanı kullanılmaz, çünkü kişi onu API'den istediği adrese çevirebilir.
+- **avatars:** profil fotoğrafı, kişi başına bir satır. Tarayıcıda ortadan kare kesilip 256 piksele küçültülür (dosyadaki konum gibi bilgiler bu sırada düşer), sunucu baytlara bakıp türünü doğrular. `/api/avatars/<kişi>?v=<sürüm>` onu profili görebilene (aynı grupta olan, site yöneticisi) verir; adres her yüklemede değiştiği için tarayıcı her sürümü kalıcı saklar. Kaldırınca satır silinir; kullanıcı silinirse de.
 
 ### Gruplar
 - **groups:** ad, açıklama, davet kodu (karıştırılabilecek harfler olmadan 8 karakter), saat dilimi ("bugün" ve tur sınırları buna göre).

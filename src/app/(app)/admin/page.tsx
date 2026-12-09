@@ -73,7 +73,7 @@ async function Admin() {
             {users.map((user) => (
               <li key={user.id} className="flex flex-col gap-2 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
                 <span className="flex min-w-0 items-center gap-3 text-sm">
-                  <Avatar name={user.name} seed={user.id} />
+                  <Avatar name={user.name} seed={user.id} avatar={user.avatar} />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
                       <PersonLink id={user.id} name={user.name} />
