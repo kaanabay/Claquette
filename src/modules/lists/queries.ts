@@ -38,7 +38,7 @@ import {
   type Viewer,
 } from "./domain";
 import { itemFinish, latestFinishes, type ItemFinish } from "./finishes";
-import type { PickCandidate } from "./random-pick";
+import { sortKinds, type PickCandidate, type PickKind } from "./random-pick";
 
 const COVERS_PER_CARD = 4;
 
@@ -234,7 +234,8 @@ export async function getListPage(viewerId: string | null, listId: string, optio
 
   const mediaIds = items.map((item) => item.media.id);
   const [finishes, holding] = await Promise.all([
-    isOwner && viewerId ? loadItemFinishes(viewerId, mediaIds) : new Map<string, ItemFinish>(),
+    // The owner's marks show on the rows; a signed-in visitor's own finishes only keep them out of "Bana bir şey seç".
+    viewerId ? loadItemFinishes(viewerId, mediaIds) : new Map<string, ItemFinish>(),
     // A signed-in visitor sees which items they keep on their own lists ("Listeme ekle").
     !isOwner && viewerId ? loadListsHolding(viewerId, mediaIds) : new Map<string, string[]>(),
   ]);
@@ -245,11 +246,13 @@ export async function getListPage(viewerId: string | null, listId: string, optio
     sort,
     layout: layoutFor(list.layout, savedLayout, options.layout),
     items: sortRows(
-      items.map((item) => ({ ...item, finish: finishes.get(item.media.id) ?? null, onMyLists: holding.get(item.media.id) ?? [] })),
+      items.map((item) => ({ ...item, finish: (isOwner && finishes.get(item.media.id)) || null, onMyLists: holding.get(item.media.id) ?? [] })),
       sort,
       (item) => item,
     ),
     countsLabel: stats.labels.get(list.id) ?? "Henüz boş",
+    /** The catalog items the viewer finished (the owner's marks, or a visitor's own). */
+    viewerFinished: new Set(finishes.keys()),
     shareTargets,
     existing: describeExisting(items.map((item) => ({ ...item.media, href: `#item-${item.id}` }))),
   };
@@ -317,6 +320,11 @@ async function loadItemFinishes(userId: string, mediaItemIds: string[]): Promise
   return result;
 }
 
+/** Which of these catalog items the person finished (in their diary, or in a shared list of a group they are in). */
+export async function finishedAmong(userId: string, mediaItemIds: readonly string[]): Promise<Set<string>> {
+  return new Set((await loadItemFinishes(userId, [...new Set(mediaItemIds)])).keys());
+}
+
 /** The media columns a shelf or a pick shows. */
 const shelfMedia = {
   id: mediaItems.id,
@@ -348,12 +356,17 @@ const PICK_POOL = 24;
 /**
  * "Bana bir şey seç" across the lists: up to two dozen random items of the person's lists outside the
  * archive (of `mediaType`, when given), each catalog item once and none of them finished. `total`
- * counts them all, finished or not, so the dialog can tell "nothing here" from "all done".
+ * counts them all, finished or not, so the dialog can tell "nothing here" from "all done"; `kinds` counts
+ * the unfinished ones by type, so the dialog can ask which type first.
  */
-export async function pickCandidates(userId: string, mediaType: string | null): Promise<{ total: number; candidates: PickCandidate[] }> {
+export async function pickCandidates(
+  userId: string,
+  mediaType: string | null,
+): Promise<{ total: number; candidates: PickCandidate[]; kinds: PickKind[] }> {
   const finished = await finishedMediaIds(userId);
   const scope = and(eq(lists.ownerId, userId), isNull(lists.archivedAt), mediaType ? eq(mediaItems.mediaType, mediaType) : undefined);
-  const [[counted], rows] = await Promise.all([
+  const open = and(scope, finished.length > 0 ? notInArray(listItems.mediaItemId, finished) : undefined);
+  const [[counted], rows, kinds] = await Promise.all([
     db
       .select({ total: countDistinct(listItems.mediaItemId) })
       .from(listItems)
@@ -366,16 +379,24 @@ export async function pickCandidates(userId: string, mediaType: string | null): 
         listId: lists.id,
         listTitle: lists.title,
         media: shelfMedia,
-        icon: mediaTypes.icon,
+        type: { icon: mediaTypes.icon, label: mediaTypes.label },
         externalUrl: mediaItems.externalUrl,
       })
       .from(listItems)
       .innerJoin(lists, eq(lists.id, listItems.listId))
       .innerJoin(mediaItems, eq(mediaItems.id, listItems.mediaItemId))
       .innerJoin(mediaTypes, eq(mediaTypes.slug, mediaItems.mediaType))
-      .where(and(scope, finished.length > 0 ? notInArray(listItems.mediaItemId, finished) : undefined))
+      .where(open)
       .orderBy(sql`random()`)
       .limit(PICK_POOL * 3),
+    db
+      .select({ slug: mediaTypes.slug, label: mediaTypes.label, icon: mediaTypes.icon, count: countDistinct(listItems.mediaItemId) })
+      .from(listItems)
+      .innerJoin(lists, eq(lists.id, listItems.listId))
+      .innerJoin(mediaItems, eq(mediaItems.id, listItems.mediaItemId))
+      .innerJoin(mediaTypes, eq(mediaTypes.slug, mediaItems.mediaType))
+      .where(open)
+      .groupBy(mediaTypes.slug, mediaTypes.label, mediaTypes.icon),
   ]);
   const seen = new Set<string>();
   const candidates: PickCandidate[] = [];
@@ -385,13 +406,17 @@ export async function pickCandidates(userId: string, mediaType: string | null): 
     candidates.push({
       key: row.itemId,
       media: row.media,
-      icon: row.icon,
-      href: `/lists/${row.listId}#item-${row.itemId}`,
+      type: row.type,
+      open: { href: `/lists/${row.listId}#item-${row.itemId}`, label: "Listede göster" },
       listTitle: row.listTitle,
       externalUrl: row.externalUrl,
     });
   }
-  return { total: Number(counted?.total ?? 0), candidates };
+  return {
+    total: Number(counted?.total ?? 0),
+    candidates,
+    kinds: sortKinds(kinds.map((kind) => ({ ...kind, count: Number(kind.count) }))),
+  };
 }
 
 /** A finished item on a shelf (a profile, the account archive), and where it was finished. */

@@ -10,7 +10,9 @@ import { requireUser } from "@/modules/auth/session";
 import { DiaryAddForm } from "@/modules/diary/components/diary-add-form";
 import { DiaryMonths } from "@/modules/diary/components/diary-rows";
 import { countTypes } from "@/modules/diary/domain";
+import { diaryPickCandidates } from "@/modules/diary/pick";
 import { getDiaryPage } from "@/modules/diary/queries";
+import { RandomPick } from "@/modules/lists/components/random-pick";
 
 export const metadata: Metadata = { title: "Günlüğüm" };
 
@@ -63,7 +65,7 @@ async function Diary() {
         </Card>
         <ItemFilterProvider>
           <section className="min-w-0 lg:col-start-1 lg:row-start-1">
-            <SectionTitle>
+            <SectionTitle action={rows.length > 0 ? <RandomPick local={diaryPickCandidates(rows, new Set())} scope="page" /> : null}>
               Kayıtlar{" "}
               <span className="font-normal text-muted-foreground">
                 (<FilteredCount items={keys} />)

@@ -1,21 +1,45 @@
-// "Bana bir şey seç": a random pick from one's lists, announced with a line from the stars. Pure
-// (server and browser); the dialog lives in components/random-pick.tsx.
+// "Bana bir şey seç": a random pick from what a page holds (or from all of one's lists), announced with
+// a line from the stars. Pure (server and browser); the dialog lives in components/random-pick.tsx.
 
+import type { FilterKey } from "@/lib/search-text";
 import type { Titled } from "@/modules/media/titles";
 import { typeNoun } from "./domain";
 
-/** Something the pick may land on: a list item nobody asked to be skipped, and where it lives. */
+/** Something the pick may land on, and where it lives. */
 export type PickCandidate = {
-  /** The list item. */
+  /** The item's `data-highlight-id` on the page: "Sayfada göster" lights it up when it is in view there. */
   key: string;
   media: Titled & { seasonNumber: number | null; year: number | null; creators: string[]; mediaType: string; imageUrl: string | null };
-  icon: string;
-  /** Where "Listede göster" goes: the item on its list (`#item-…` on the list page itself). */
-  href: string;
+  type: { icon: string; label: string };
+  /** Where to open it when the page doesn't show it: its list, its card in a shared list; null for nowhere. */
+  open: { href: string; label: string } | null;
   /** The list it is on, when the pick spans all of them. */
   listTitle: string | null;
   externalUrl: string | null;
 };
+
+/**
+ * An item of the page, as the pick weighs it: found by the page's search and type filter, and left out
+ * once `finished` (by the viewer; on a page of finishes of their own, nothing is, and it suggests a rewatch).
+ */
+export type LocalCandidate = PickCandidate & { filterKey: FilterKey; finished: boolean };
+
+/** A media type among the candidates, as the dialog offers it before drawing: "🎬 Film (12)". */
+export type PickKind = { slug: string; label: string; icon: string; count: number };
+
+/** The types among the candidates, most first (then by name), each with how many there are. */
+export function pickKinds(candidates: readonly Pick<PickCandidate, "media" | "type">[]): PickKind[] {
+  const kinds = new Map<string, PickKind>();
+  for (const { media, type } of candidates) {
+    const known = kinds.get(media.mediaType);
+    if (known) known.count += 1;
+    else kinds.set(media.mediaType, { slug: media.mediaType, label: type.label, icon: type.icon, count: 1 });
+  }
+  return sortKinds([...kinds.values()]);
+}
+
+/** Most first, then by name. */
+export const sortKinds = (kinds: PickKind[]): PickKind[] => kinds.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "tr"));
 
 /** The verbs a line needs for an item: "izlemeni", "izle", "izlemelisin". */
 export type PickVerbs = { acc: string; imp: string; must: string };
@@ -116,9 +140,12 @@ export function pickLine(mediaType: string, random: () => number, avoid?: number
 /** The button: "Bana bir şey seç", or "Bana bir film seç" while the page shows only films. */
 export const pickButtonLabel = (mediaType: string | null) => `Bana bir ${mediaType ? (typeNoun(mediaType) ?? "öge") : "şey"} seç`;
 
+/** Where the pick draws from: one list, all of one's lists, or the items of some other page. */
+export type PickScope = "list" | "all" | "page";
+
 /** When there is nothing to pick: nothing of that kind at all, or everything finished already. */
-export function emptyPickMessage(mediaType: string | null, total: number, scope: "list" | "all"): string {
-  const where = scope === "list" ? "Bu listede" : "Listelerinde";
+export function emptyPickMessage(mediaType: string | null, total: number, scope: PickScope): string {
+  const where = scope === "list" ? "Bu listede" : scope === "all" ? "Listelerinde" : "Burada";
   if (total > 0) return "Hepsini bitirmişsin, seçecek bir şey kalmadı. 🎉";
   return mediaType ? `${where} hiç ${typeNoun(mediaType) ?? "öge"} yok.` : `${where} henüz öge yok.`;
 }

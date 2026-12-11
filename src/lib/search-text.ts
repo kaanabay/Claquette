@@ -5,7 +5,11 @@
  * What a page's item is found by: its media type (for the type filter) and its folded search text.
  * Something that holds items of several types (a personal list's card) names them all in `types`.
  */
-export type FilterKey = { type?: string; types?: readonly string[]; text?: string };
+/**
+ * How a page's search and type filter see an item: its type (or types), the text searched, and `id`, its
+ * `data-highlight-id`, so a long list holding it can show it when the page asks for it ("Sayfada göster").
+ */
+export type FilterKey = { type?: string; types?: readonly string[]; text?: string; id?: string };
 
 /** Lower case without accents, dotted and dotless i alike, punctuation as single spaces. */
 export function foldForSearch(text: string): string {

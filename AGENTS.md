@@ -60,7 +60,14 @@ Rules that keep this codebase working:
 - Pages search and filter their items in place (`src/components/item-filter.tsx`): wrap item sections in
   `ItemFilterProvider` and show `ItemFilterBar`. Each item has a `FilterKey` (`mediaFilterKey`, `entryFilterKey`; text
   folded by `src/lib/search-text.ts`); `EntryCard` follows the filter itself, other item markup uses `FilterItem` or
-  `FilterGroup`, folds and long lists take the keys (`Fold items`, `ShowMore items`), counts `FilteredCount`.
+  `FilterGroup`, folds and long lists take the keys (`Fold items`, `ShowMore items`), counts `FilteredCount`. A key's
+  `id` is the item's `data-highlight-id`: showing an item (`useShowItem`) opens the folds and lengthens the long lists
+  holding it (`useRevealListener`); a list page does the same for a link's `#item-<id>` (`ShowLinkedItem`).
+- Every page with items offers "Bana bir şey seç" (`RandomPick`, `src/modules/lists/components/random-pick.tsx`) inside its
+  `ItemFilterProvider`, given `local` candidates (`entryPickCandidates`, `diaryPickCandidates`, `finishPickCandidates`) with
+  `finished` for what the viewer finished (`finishedAmong`); on a page of one's own finishes nothing is (a rewatch). Item
+  markup keeps `data-highlight-id` for "Sayfada göster" (an item the page can't bring out opens its own place, `open`).
+  Candidates of several types: the dialog asks the type first ("Tümü" too).
 - On lists without planning an addition may name any round (`targets.ts`: past, current, or on a calendar ahead,
   created with `createRoundsThrough`); the strategy's own `suggestionOptions` is asked about that round
   (`roundOptions`). Group admins may add for another participant (`as`, `canAddAs`); the item is credited to them and

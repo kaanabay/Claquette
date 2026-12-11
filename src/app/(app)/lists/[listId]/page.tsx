@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ItemFilterBar, ItemFilterProvider, type TypeCount } from "@/components/item-filter";
+import { ItemFilterBar, ItemFilterProvider, ShowLinkedItem, type TypeCount } from "@/components/item-filter";
 import { BackLink, PageSkeleton } from "@/components/page-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -63,6 +63,17 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
   const saveLayout = user ? setListLayoutAction.bind(null, list.id) : undefined;
   const typeCounts = countTypes(items);
   const filterKeys = items.map((item) => mediaFilterKey(item.media));
+  // "Bana bir şey seç" draws from what the page shows, none of it finished by the viewer (the owner's marks, a visitor's own).
+  const candidates: LocalCandidate[] = items.map((item) => ({
+    key: item.id,
+    media: item.media,
+    type: item.type,
+    open: null,
+    listTitle: null,
+    externalUrl: item.media.externalUrl,
+    filterKey: mediaFilterKey(item.media),
+    finished: data.viewerFinished.has(item.media.id),
+  }));
 
   if (!isOwner) {
     return (
@@ -79,16 +90,23 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
           {list.description ? <p className="max-w-2xl whitespace-pre-line text-muted-foreground">{list.description}</p> : null}
         </header>
         <ItemFilterProvider>
-          {items.length > 1 ? (
+          {items.length > 0 ? (
             <div className="flex flex-wrap items-start gap-3">
-              <ItemFilterBar items={filterKeys} types={typeCounts} className="min-w-0 flex-1" />
-              <div className="flex items-center gap-2">
-                <SortSelect value={sort} options={SORTS} />
-                <LayoutToggle value={layout} save={saveLayout} />
+              {items.length > 1 ? <ItemFilterBar items={filterKeys} types={typeCounts} className="min-w-0 flex-1" /> : null}
+              {/* On a phone the layout buttons go under the others rather than widening the page. */}
+              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                <RandomPick local={candidates} showLabel="Listede göster" />
+                {items.length > 1 ? (
+                  <>
+                    <SortSelect value={sort} options={SORTS} />
+                    <LayoutToggle value={layout} save={saveLayout} />
+                  </>
+                ) : null}
               </div>
             </div>
           ) : null}
           <ListView items={items} isRanked={list.isRanked} manual={sort === "manual"} canAdd={user !== null} layout={layout} />
+          <ShowLinkedItem />
         </ItemFilterProvider>
         {!user ? (
           <Card>
@@ -105,16 +123,6 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
   }
 
   const mediaTypes = await listMediaTypes();
-  const candidates: LocalCandidate[] = items.map((item) => ({
-    key: item.id,
-    media: item.media,
-    icon: item.type.icon,
-    href: `#item-${item.id}`,
-    listTitle: null,
-    externalUrl: item.media.externalUrl,
-    filterKey: mediaFilterKey(item.media),
-    finished: item.finish !== null,
-  }));
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
@@ -180,7 +188,7 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
                 action={
                   items.length > 0 ? (
                     <div className="flex items-center gap-2">
-                      <RandomPick local={candidates} />
+                      <RandomPick local={candidates} showLabel="Listede göster" />
                       {items.length > 1 ? <SortSelect value={sort} options={SORTS} save={setListSortAction.bind(null, list.id)} /> : null}
                     </div>
                   ) : null
@@ -214,6 +222,7 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
               ) : (
                 <EmptyState title="Liste boş">Yukarıdan ilk ögeyi ekle.</EmptyState>
               )}
+              <ShowLinkedItem />
             </ItemFilterProvider>
           </section>
         </div>

@@ -11,7 +11,7 @@ export function FinishedShelf({ rows }: { rows: ProfileFinish[] }) {
   return (
     <ShowMore initial={6} items={rows.map((row) => row.filterKey)} as="ul" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {rows.map((row) => (
-        <li key={row.mediaItemId} className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs">
+        <li key={row.mediaItemId} data-highlight-id={row.mediaItemId} className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs">
           <MediaCover src={row.media.imageUrl} title={formatTitle(row.media)} icon={row.type.icon} className="w-10" />
           <div className="min-w-0">
             {row.href ? (

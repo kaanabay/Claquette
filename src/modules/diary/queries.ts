@@ -114,7 +114,7 @@ export async function loadDiary(
       rewatch: row.rewatch,
       note: row.note,
       source: { kind: "diary", id: row.id, listId: row.listId, listTitle: row.listTitle, isPrivate: row.isPrivate, visibleToOthers },
-      filterKey: mediaFilterKey(row.media, [row.listTitle, row.note]),
+      filterKey: { ...mediaFilterKey(row.media, [row.listTitle, row.note]), id: row.id },
     });
   }
   for (const row of shared) {
@@ -129,7 +129,7 @@ export async function loadDiary(
       rewatch: false,
       note: null,
       source: { kind: "shared", entryId: row.entryId, title: row.challengeTitle },
-      filterKey: mediaFilterKey(row.media, [row.challengeTitle]),
+      filterKey: { ...mediaFilterKey(row.media, [row.challengeTitle]), id: row.entryId },
     });
   }
   return rows.sort(byDay);

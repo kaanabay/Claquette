@@ -11,12 +11,15 @@ import { ChallengeCard } from "@/modules/challenges/components/challenge-card";
 import { summaryFilterKey } from "@/modules/challenges/filter-key";
 import { AnswerButtons } from "@/modules/entries/components/answer-buttons";
 import { EntryCard } from "@/modules/entries/components/entry-card";
+import { entryPickCandidates, typeLookup } from "@/modules/entries/pick";
 import { entryFilterKey } from "@/modules/entries/filter-key";
 import { GroupCard } from "@/modules/groups/components/group-card";
 import { CreateGroupForm, JoinGroupForm } from "@/modules/groups/components/group-forms";
 import { AssignedSection } from "@/modules/home/components/assigned-section";
 import { getHome } from "@/modules/home/queries";
 import { listMediaTypes } from "@/modules/media/service";
+import { RandomPick } from "@/modules/lists/components/random-pick";
+import { finishedAmong } from "@/modules/lists/queries";
 import { formatTitle } from "@/modules/media/titles";
 
 export default function HomePage() {
@@ -37,9 +40,11 @@ async function Home() {
   // What the search box looks through: the cards on this page, each once.
   const awaitingKeys = awaitingAnswer.map(({ card }) => entryFilterKey(card, true));
   const listKeys = sharedLists.map(summaryFilterKey);
-  const assignedKeys = assigned
-    ? [...assigned.overdue, ...assigned.current, ...assigned.upcoming, ...assigned.offRound].map(({ card }) => entryFilterKey(card, true))
-    : [];
+  const assignedCards = assigned ? [...assigned.overdue, ...assigned.current, ...assigned.upcoming, ...assigned.offRound].map(({ card }) => card) : [];
+  const assignedKeys = assignedCards.map((card) => entryFilterKey(card, true));
+  // "Bana bir şey seç" draws from the cards on this page.
+  const cards = [...assignedCards, ...awaitingAnswer.map(({ card }) => card)];
+  const pick = entryPickCandidates(cards, await finishedAmong(user.id, cards.map((card) => card.media.id)), typeLookup(types), true);
 
   return (
     <div className="flex flex-col gap-10">
@@ -57,7 +62,10 @@ async function Home() {
                   ? "Bir gruba girip ilk ortak listeyi oluşturabilirsin."
                   : "Başlamak için bir grup oluştur ya da davet koduyla katıl."}
           </p>
-          <ItemFilterBar items={[...assignedKeys, ...awaitingKeys, ...listKeys]} className="mt-4" />
+          <div className="mt-4 flex flex-wrap items-start gap-3">
+            <ItemFilterBar items={[...assignedKeys, ...awaitingKeys, ...listKeys]} className="min-w-0 flex-1" />
+            {pick.length > 0 ? <RandomPick local={pick} scope="page" className="ml-auto" /> : null}
+          </div>
         </div>
 
         {assigned ? <AssignedSection assigned={assigned} /> : null}

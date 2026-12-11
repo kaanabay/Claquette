@@ -65,13 +65,13 @@ export function ListView({
 
   const compact = layout === "compact";
   return (
-    <ShowMore initial={FIRST} items={items.map((item) => mediaFilterKey(item.media))} as="ol" className={cn("flex flex-col", compact ? "gap-1.5" : "gap-3")}>
+    <ShowMore initial={FIRST} items={items.map((item) => ({ ...mediaFilterKey(item.media), id: item.id }))} as="ol" className={cn("flex flex-col", compact ? "gap-1.5" : "gap-3")}>
       {items.map((item, index) => {
         const rank = rankOf(index);
         return (
           <FilterItem key={item.id} filterKey={mediaFilterKey(item.media)}>
             {compact ? (
-              <li className="flex items-center gap-2 rounded-lg border bg-card px-2 py-1.5 shadow-xs sm:gap-3">
+              <li id={`item-${item.id}`} data-highlight-id={item.id} className="flex scroll-mt-24 items-center gap-2 rounded-lg border bg-card px-2 py-1.5 shadow-xs sm:gap-3">
                 {rank !== null ? <span className="w-6 shrink-0 text-right font-semibold tabular-nums text-primary">{rank}</span> : null}
                 <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className="w-8" />
                 <div className="min-w-0 flex-1">
@@ -84,7 +84,7 @@ export function ListView({
                 {canAdd ? <AddToList item={item} /> : null}
               </li>
             ) : (
-              <li className="flex items-start gap-3 rounded-xl border bg-card p-3 shadow-xs sm:gap-4">
+              <li id={`item-${item.id}`} data-highlight-id={item.id} className="flex scroll-mt-24 items-start gap-3 rounded-xl border bg-card p-3 shadow-xs sm:gap-4">
                 {rank !== null ? <span className="w-8 shrink-0 pt-1 text-right text-2xl font-semibold tabular-nums text-primary">{rank}</span> : null}
                 <ItemDetails item={item} canAdd={canAdd} />
               </li>

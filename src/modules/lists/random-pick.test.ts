@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawPick, emptyPickMessage, PICK_LINES, pickButtonLabel, pickLine, pickVerbs, randomIndex } from "./random-pick";
+import { drawPick, emptyPickMessage, PICK_LINES, pickButtonLabel, pickKinds, pickLine, pickVerbs, randomIndex } from "./random-pick";
 
 /** A repeatable "random": cycles through the given values. */
 const sequence = (...values: number[]) => {
@@ -82,5 +82,25 @@ describe("labels", () => {
     expect(emptyPickMessage("song", 0, "list")).toBe("Bu listede hiç şarkı yok.");
     expect(emptyPickMessage(null, 0, "list")).toBe("Bu listede henüz öge yok.");
     expect(emptyPickMessage("movie", 4, "list")).toBe("Hepsini bitirmişsin, seçecek bir şey kalmadı. 🎉");
+    expect(emptyPickMessage("book", 0, "page")).toBe("Burada hiç kitap yok.");
+  });
+});
+
+describe("pickKinds", () => {
+  const item = (mediaType: string, label: string) => ({ media: { mediaType } as never, type: { icon: label.slice(0, 1), label } });
+
+  it("counts the candidates by type, most first, then by name", () => {
+    const kinds = pickKinds([item("tv", "Dizi"), item("movie", "Film"), item("tv", "Dizi"), item("book", "Kitap"), item("movie", "Film"), item("tv", "Dizi")]);
+    expect(kinds.map((kind) => [kind.slug, kind.count])).toEqual([
+      ["tv", 3],
+      ["movie", 2],
+      ["book", 1],
+    ]);
+    expect(pickKinds([item("movie", "Film"), item("album", "Albüm")]).map((kind) => kind.label)).toEqual(["Albüm", "Film"]);
+  });
+
+  it("has one kind for a list of one type, none for nothing", () => {
+    expect(pickKinds([item("movie", "Film"), item("movie", "Film")])).toEqual([{ slug: "movie", label: "Film", icon: "F", count: 2 }]);
+    expect(pickKinds([])).toEqual([]);
   });
 });

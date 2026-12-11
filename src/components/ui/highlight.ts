@@ -8,20 +8,38 @@ const WAIT_FOR_MS = 3000;
 
 const isShown = (element: HTMLElement) => element.checkVisibility?.() ?? element.offsetParent !== null;
 
+/** How often a hidden item is asked for again while the sections holding it open, one inside another. */
+const REVEAL_EVERY_MS = 100;
+
 /**
  * Marks the elements for these ids and scrolls the first one into view (unless `scroll` is false). The
- * page may still be rendering them (after a redirect or a refresh), so it waits up to a few seconds.
+ * page may still be rendering them (after a redirect or a refresh), so it waits up to a few seconds
+ * (`wait`). Meanwhile `reveal` asks the page to bring them out (`useShowItem`); `onMissing` runs if
+ * none shows in time.
  */
-export function highlight(ids: readonly string[], { scroll = true }: { scroll?: boolean } = {}) {
+export function highlight(
+  ids: readonly string[],
+  { scroll = true, wait = WAIT_FOR_MS, reveal, onMissing }: { scroll?: boolean; wait?: number; reveal?: () => void; onMissing?: () => void } = {},
+) {
   if (ids.length === 0 || typeof document === "undefined") return;
   const started = performance.now();
+  let revealed = -Infinity;
 
   const tick = () => {
     const found = ids.flatMap((id) =>
       [...document.querySelectorAll<HTMLElement>(`[data-highlight-id="${CSS.escape(id)}"]`)].filter(isShown),
     );
     if (found.length === 0) {
-      if (performance.now() - started < WAIT_FOR_MS) requestAnimationFrame(tick);
+      const now = performance.now();
+      if (now - started >= wait) {
+        onMissing?.();
+        return;
+      }
+      if (reveal && now - revealed >= REVEAL_EVERY_MS) {
+        revealed = now;
+        reveal();
+      }
+      requestAnimationFrame(tick);
       return;
     }
     for (const element of found) {

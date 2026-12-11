@@ -6,22 +6,77 @@
 // and counts follow along. Outside a provider nothing is filtered.
 
 import { Search, X } from "lucide-react";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { matchesWords, searchWords, type FilterKey } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 import { Input } from "./ui/fields";
+import { highlight } from "./ui/highlight";
 
 export type ItemFilter = { type: string | null; words: readonly string[] };
 
 type FilterState = { filter: ItemFilter; query: string; setType: (type: string | null) => void; setQuery: (query: string) => void };
 
 const FilterContext = createContext<FilterState | null>(null);
+/** Where the page asks its sections to bring an item out (`useShowItem`, `useRevealListener`). */
+const RevealContext = createContext<EventTarget | null>(null);
+const REVEAL = "reveal";
 
 export function ItemFilterProvider({ children }: { children: ReactNode }) {
   const [type, setType] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [reveals] = useState(() => new EventTarget());
   const state = useMemo(() => ({ filter: { type, words: searchWords(query) }, query, setType, setQuery }), [type, query]);
-  return <FilterContext.Provider value={state}>{children}</FilterContext.Provider>;
+  return (
+    <FilterContext.Provider value={state}>
+      <RevealContext.Provider value={reveals}>{children}</RevealContext.Provider>
+    </FilterContext.Provider>
+  );
+}
+
+/**
+ * Shows an item of the page (by its `data-highlight-id`) and lights it up, wherever it is: the folds holding
+ * it open and the long lists holding it show it (`useRevealListener`). `onMissing` runs if it never shows.
+ */
+export function useShowItem(): (id: string, onMissing?: () => void) => void {
+  const reveals = useContext(RevealContext);
+  return useCallback(
+    (id: string, onMissing?: () => void) =>
+      highlight([id], { wait: 1500, reveal: () => reveals?.dispatchEvent(new CustomEvent(REVEAL, { detail: id })), onMissing }),
+    [reveals],
+  );
+}
+
+/**
+ * Shows the item a link points at (`#item-<id>`, e.g. "Listede göster" from elsewhere) and lights it up, also
+ * past "Daha fazla göster" or in a folded section: on its own the browser only scrolls to what the page shows.
+ */
+export function ShowLinkedItem() {
+  const showItem = useShowItem();
+  useEffect(() => {
+    function show() {
+      const match = /^#item-(.+)$/.exec(window.location.hash);
+      if (match) showItem(decodeURIComponent(match[1]));
+    }
+    show();
+    window.addEventListener("hashchange", show);
+    return () => window.removeEventListener("hashchange", show);
+  }, [showItem]);
+  return null;
+}
+
+/** Hears the page asking for an item (`useShowItem`): a section that hides it brings it out. Nothing outside a provider. */
+export function useRevealListener(onReveal: (id: string) => void) {
+  const reveals = useContext(RevealContext);
+  const latest = useRef(onReveal);
+  useEffect(() => {
+    latest.current = onReveal;
+  });
+  useEffect(() => {
+    if (!reveals) return;
+    const listener = (event: Event) => latest.current((event as CustomEvent<string>).detail);
+    reveals.addEventListener(REVEAL, listener);
+    return () => reveals.removeEventListener(REVEAL, listener);
+  }, [reveals]);
 }
 
 /** The page's filter; null outside a filtered page. */

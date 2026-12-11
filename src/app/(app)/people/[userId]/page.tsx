@@ -13,10 +13,13 @@ import { todayIn } from "@/modules/challenges/domain/cadence";
 import { formatRating } from "@/modules/entries/labels";
 import { DiaryLog } from "@/modules/diary/components/diary-rows";
 import { ListCard } from "@/modules/lists/components/list-card";
+import { RandomPick } from "@/modules/lists/components/random-pick";
+import { finishedAmong } from "@/modules/lists/queries";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatTitle } from "@/modules/media/titles";
 import { FinishedShelf } from "@/modules/people/components/finished-shelf";
+import { finishPickCandidates } from "@/modules/people/pick";
 import { ProfileHistory } from "@/modules/people/components/profile-history";
 import { ACTIVITY_KINDS, describeTypeCounts, inProgressLabel } from "@/modules/people/domain";
 import { getProfileName, getProfilePage, type ProfileFinish } from "@/modules/people/queries";
@@ -43,6 +46,8 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
   if (!data) notFound();
   const { person, isSelf, viaSiteAdmin, sharedGroups, history, historyTruncated, now, finished, stats, openLists, diary, holding } = data;
   const finishedKeys = finished.map((row) => row.filterKey);
+  // On someone else's profile the pick leaves out what the viewer finished too; on one's own it suggests a rewatch.
+  const pick = finishPickCandidates(finished, isSelf ? new Set() : await finishedAmong(user.id, finished.map((row) => row.media.id)));
 
   const kinds = ACTIVITY_KINDS.map((kind) => ({ slug: kind.slug, label: kind.label, count: history.filter((item) => item.kind === kind.slug).length })).filter(
     (kind) => kind.count > 0,
@@ -132,6 +137,7 @@ async function Profile({ params }: Pick<PageProps<"/people/[userId]">, "params">
           <ItemFilterProvider>
             <Fold
               remember="profile-finished"
+              action={finished.length > 0 ? <RandomPick local={pick} scope="page" /> : null}
               title={
                 <>
                   {isSelf ? "Bitirdiklerin" : "Bitirdikleri"}{" "}

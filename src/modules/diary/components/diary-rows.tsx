@@ -61,7 +61,7 @@ function DiaryRowItem({ row, editable, holding }: { row: DiaryRow; editable: boo
   const source = row.source;
   return (
     <li
-      data-highlight-id={source.kind === "diary" ? source.id : undefined}
+      data-highlight-id={source.kind === "diary" ? source.id : source.entryId}
       className="flex items-start gap-3 rounded-xl border bg-card p-3 shadow-xs"
     >
       <MediaCover src={row.media.imageUrl} title={formatTitle(row.media)} icon={row.type.icon} className="w-12" />

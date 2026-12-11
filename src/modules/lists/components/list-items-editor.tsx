@@ -14,7 +14,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { CalendarDays, ExternalLink, GripVertical, MoreHorizontal, NotebookPen, Send, Trash, Tv } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useState, useTransition, type ReactNode } from "react";
-import { isFiltering, matchesFilter, useItemFilter } from "@/components/item-filter";
+import { isFiltering, matchesFilter, useItemFilter, useRevealListener } from "@/components/item-filter";
 import { Menu } from "@/components/menu";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/fields";
@@ -124,6 +124,11 @@ export function ListItemsEditor({
     return item !== undefined && matchesFilter(filter, mediaFilterKey(item.media));
   });
   const shown = manual || filtering ? visible : visible.slice(0, limit);
+  // Asked for an item further down ("Bana bir şey seç"): show down to it.
+  useRevealListener((itemId) => {
+    const place = visible.indexOf(itemId);
+    if (place >= limit) setLimit(Math.ceil((place + 1) / PAGE) * PAGE);
+  });
   const rest = visible.length - shown.length;
   const rankOf = (id: string) => (isRanked && manual ? order.indexOf(id) + 1 : null);
   const Row = layout === "compact" ? CompactRow : SortableRow;

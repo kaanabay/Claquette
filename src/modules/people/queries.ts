@@ -166,7 +166,7 @@ export type ProfileFinish = FinishedRow & { href: string | null; where: string |
 function toProfileFinish(row: FinishedRow): ProfileFinish {
   const where = row.source.title;
   const href = row.source.kind === "shared" ? `/entries/${row.source.entryId}` : row.source.listId ? `/lists/${row.source.listId}` : null;
-  return { ...row, href, where, filterKey: mediaFilterKey(row.media, [where]) };
+  return { ...row, href, where, filterKey: { ...mediaFilterKey(row.media, [where]), id: row.mediaItemId } };
 }
 
 /**

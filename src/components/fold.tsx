@@ -6,10 +6,10 @@
 // folded sections and long lists alike.
 
 import { ChevronRight } from "lucide-react";
-import { Children, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Children, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { FilterKey } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
-import { isFiltering, matchesFilter, useItemFilter } from "./item-filter";
+import { isFiltering, matchesFilter, useItemFilter, useRevealListener } from "./item-filter";
 import { Button } from "./ui/button";
 
 const STORAGE_PREFIX = "claquette:fold:";
@@ -45,7 +45,8 @@ function subscribe(onChange: () => void) {
 /**
  * A section whose heading folds it in and out; `action` (a button) sits beside the heading.
  * With `items`, it hides while the page's search or filter leaves none of them, and opens while a
- * search finds one inside (closing it then holds until the search changes).
+ * search finds one inside (closing it then holds until the search changes). It also opens when the page asks
+ * for an item inside it (`useShowItem`), without remembering that as the viewer's choice.
  */
 export function Fold({
   title,
@@ -85,6 +86,10 @@ export function Fold({
   );
   const [choice, setChoice] = useState<boolean | null>(null);
   const [closedForSearch, setClosedForSearch] = useState<string | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useRevealListener((itemId) => {
+    if (content.current?.querySelector(`[data-highlight-id="${CSS.escape(itemId)}"]`)) setChoice(true);
+  });
 
   const matched = !items || items.some((key) => matchesFilter(filter, key));
   const words = filter?.words.join(" ") ?? "";
@@ -127,7 +132,7 @@ export function Fold({
         </Heading>
         {action}
       </div>
-      <div id={contentId} hidden={!open}>
+      <div ref={content} id={contentId} hidden={!open}>
         {children}
       </div>
     </section>
@@ -137,6 +142,7 @@ export function Fold({
 /**
  * A list that shows its first `initial` items, more on request ("Daha fazla göster"). While the page
  * is searched or filtered every match shows. Children are the items in order; `items` their filter keys.
+ * When the page asks for an item further down (`useShowItem`), it shows down to it: its filter key's `id`.
  */
 export function ShowMore({
   initial,
@@ -157,10 +163,15 @@ export function ShowMore({
   const filter = useItemFilter();
   const [limit, setLimit] = useState(initial);
   const all = Children.toArray(children);
-  const matching = all.filter((_, index) => !items?.[index] || matchesFilter(filter, items[index]));
+  const isMatch = (index: number) => !items?.[index] || matchesFilter(filter, items[index]);
+  const matching = all.filter((_, index) => isMatch(index));
   const filtering = isFiltering(filter);
   const shown = filtering ? matching : matching.slice(0, limit);
   const rest = matching.length - shown.length;
+  useRevealListener((itemId) => {
+    const place = (items ?? []).filter((_, index) => isMatch(index)).findIndex((key) => key.id === itemId);
+    if (place >= limit) setLimit(place + 1);
+  });
 
   return (
     <>

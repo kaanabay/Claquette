@@ -15,6 +15,9 @@ import { ChallengeHeader } from "@/modules/challenges/components/challenge-heade
 import { EntryBoard } from "@/modules/challenges/components/entry-board";
 import { OffRoundPanel } from "@/modules/challenges/components/off-round-panel";
 import { DroppedPanel, PlanPanel, SuggestionsPanel } from "@/modules/challenges/components/plan-panel";
+import { entryPickCandidates, typeLookup } from "@/modules/entries/pick";
+import { RandomPick } from "@/modules/lists/components/random-pick";
+import { finishedAmong } from "@/modules/lists/queries";
 import { PoolPanel } from "@/modules/challenges/components/pool-panel";
 import { RoundPanel } from "@/modules/challenges/components/round-panel";
 import { RoundsPanel } from "@/modules/challenges/components/rounds-panel";
@@ -48,7 +51,13 @@ async function Challenge({ params, searchParams }: Pick<PageProps<"/challenges/[
     query.add !== undefined ? getSuggestPageData(user.id, challengeId, link) : null,
   ]);
   if (!data) notFound();
-  const notes = await listBoardNotes({ challengeId: data.challenge.id }, { id: user.id, canManage: data.access.canManage });
+  // Every item of the list: the board's columns, and the pool's candidates it leaves out.
+  const cards = [...data.board.flatMap((column) => column.entries), ...(data.pool?.candidates ?? [])];
+  const [notes, finished] = await Promise.all([
+    listBoardNotes({ challengeId: data.challenge.id }, { id: user.id, canManage: data.access.canManage }),
+    finishedAmong(user.id, cards.map((card) => card.media.id)),
+  ]);
+  const pick = entryPickCandidates(cards, finished, typeLookup(types));
 
   const typeLabels = Object.fromEntries(types.map((type) => [type.slug, `${type.icon} ${type.label}`]));
   // The type filter offers the types the list holds; the search box is there once there are two items.
@@ -81,7 +90,12 @@ async function Challenge({ params, searchParams }: Pick<PageProps<"/challenges/[
         <FlashNotice id={`removed:${removed}`} message="Öge listeden silindi." params={["removed"]} />
       ) : null}
       <ItemFilterProvider>
-        <ItemFilterBar items={data.filterKeys} types={typeCounts} />
+        {cards.length > 0 ? (
+          <div className="flex flex-wrap items-start gap-3">
+            <ItemFilterBar items={data.filterKeys} types={typeCounts} className="min-w-0 flex-1" />
+            <RandomPick local={pick} scope="list" showLabel="Listede göster" className="ml-auto" />
+          </div>
+        ) : null}
         {data.box ? (
           <BoxBoard data={data} />
         ) : data.plan ? (
