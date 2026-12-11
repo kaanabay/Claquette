@@ -108,7 +108,8 @@ Rules that keep this codebase working:
   (`absolute right-0`) open leftwards from their trigger, so such triggers sit at the end of their row.
 - Dropdown menus are `Menu` (`src/components/menu.tsx`, a `<details data-menu>`); `MenuBehavior` in the app layout
   closes them on a click or focus elsewhere, Escape, opening another menu, or picking an item; buttons that work
-  inside the menu (opening a field) sit in a `data-menu-stay` element. A plain `<details>` is
+  inside the menu (opening a field) sit in a `data-menu-stay` element. Inside a box that clips (a dialog), it floats the
+  panel over the box (`float`: fixed, beside the trigger, upwards when there is more room). A plain `<details>` is
   a disclosure (a spoiler, a settings section), not a menu.
 - Sections fold (`Fold`, `src/components/fold.tsx`): what is on now starts open, what is over or still ahead starts
   folded, and the viewer's last choice per kind of section is kept in the browser (`remember`). Long lists show their
