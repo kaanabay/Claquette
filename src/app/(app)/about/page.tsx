@@ -169,7 +169,10 @@ export default function AboutPage() {
             ve “Şimdi eşitle” deyince. Letterboxd&apos;a yalnız kullanıcı adın gider; şifre ya da izin istenmez. Akıştan yalnız bağladığın andan
             sonra yazdıkların alınır ve içe aktarma gibi günlüğüne yazılır; filmler akıştaki TMDB numarasıyla bulunur. Claquette&apos;tekinden farklı
             olan kayıtlar sen seçene kadar hesabında bekler. Bağlantıyı kaldırınca kullanıcı adın ve bekleyenler silinir; getirdikleri günlüğünde
-            kalır.
+            kalır. Trakt&apos;ı bağlarsan Trakt&apos;ın kendi sayfasında izin verirsin; Claquette&apos;e verilen anahtarlar şifrelenmiş olarak
+            saklanır ve tarayıcına hiç gelmez. Bu anahtarla bu uygulamanın sunucusundan yalnız izleme geçmişin, puanların ve kullanıcı adın okunur
+            (seçtiğin türler: filmler, diziler); Trakt&apos;a hiçbir şey yazılmaz. Dizilerin kaç bölümü olduğu TMDB&apos;ye sorulur. Bağlantıyı
+            kaldırınca anahtarlar silinir ve izin Trakt&apos;ta da geri alınır.
           </li>
           <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle

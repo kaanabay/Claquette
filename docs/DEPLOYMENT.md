@@ -61,6 +61,10 @@ git push -u origin main
 
 Anahtarsız da çalışır, ancak Google anahtarsız istekleri IP başına paylaşımlı kotayla sınırlıyor ve Vercel'in IP'leri paylaşımlı olduğu için sık sık `429` dönebilir. O durumda uygulama Open Library sonuçlarını göstermeye devam eder.
 
+**Trakt (Bağlantılar, isteğe bağlı; ücretsiz hesapla olur):**
+1. [trakt.tv/oauth/applications/new](https://trakt.tv/oauth/applications/new) → ad (ör. Claquette), **Redirect uri**: `https://<vercel-adresin>/api/connections/trakt/callback` (lokal deneme için ayrı satırda `http://localhost:3000/api/connections/trakt/callback`). İzinlerden hiçbirini işaretleme; uygulama yalnız okur.
+2. **Client ID** → `TRAKT_CLIENT_ID`, **Client Secret** → `TRAKT_CLIENT_SECRET`. Yoksa Bağlantılar sayfasında Trakt "açık değil" der; Letterboxd bağlantısı anahtar istemez.
+
 ## 4. Gizli değerleri üret
 
 ```bash
@@ -101,6 +105,8 @@ kotalarını harcayabilir.
    | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | *İsteğe bağlı.* 4. adımda üretilen anahtar çifti. Yoksa telefon bildirimleri kapalı kalır. |
    | `VAPID_SUBJECT` | *Boş bırakılabilir.* Bildirim servislerinin sana ulaşacağı adres (`mailto:…` ya da `https://…`). Boşsa sitenin adresi kullanılır. |
    | `CRON_SECRET` | *İsteğe bağlı.* 4. adımda üretilen değer. Vercel günlük hatırlatma görevini (`vercel.json` → `crons`) bu şifreyle çağırır; yoksa görev çalışmaz. |
+   | `TRAKT_CLIENT_ID`, `TRAKT_CLIENT_SECRET` | *İsteğe bağlı.* 3. adımdaki Trakt uygulamasının değerleri. Redirect uri'nin adresi sitenin adresiyle aynı olmalı. |
+   | `CONNECTIONS_KEY` | *Boş bırakılabilir.* Bağlantı anahtarlarını şifreleyen değer; boşsa `BETTER_AUTH_SECRET`'tan türetilir. Değişirse bağlı herkes yeniden bağlanır. |
    | `BETTER_AUTH_URL` | *Boş bırakılabilir.* Uygulama Vercel'in üretim adresini kendisi bulur. Kendi alan adını bağlarsan `https://alanadin.com` yaz; paylaşılan listelerin link önizlemeleri de bu adresi kullanır. |
 
    `.env.local`'ı **Import .env** ile olduğu gibi yükleme: içindeki `DATABASE_URL` ve `BETTER_AUTH_URL` yerel adresleri

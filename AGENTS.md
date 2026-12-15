@@ -181,11 +181,13 @@ Rules that keep this codebase working:
   a catch-up minute (`CATCH_UP_ITEMS`) go undated unless the person keeps the day. "Geri al" on an import restores what it
   changed (`imports.changes`, `imports.link_changes`) and deletes what it added.
 - "Bağlantılar" (`src/modules/connections`, `/connections`) keep bringing what a person logs on Letterboxd (its public RSS
-  feed) from the moment they connect on; the history comes with an import file ("önce bağla, sonra dosyayı al"). A sync
+  feed) or Trakt (its API, OAuth through `/api/connections/trakt/start` and `/callback`) from the moment they connect on; the history comes with an import file ("önce bağla, sonra dosyayı al"). A sync
   is an import run of its own (`imports.automatic`) through the import's merge, so every watch rule applies; it leaves out
   what its links say was brought already (`changedOnly`), and its "Geri al" keeps those links (undone stays undone). On its
   own (`ConnectionSync` on opening the app, the daily cron; each connection at most every 15 minutes, one at a time by
-  claiming `checked_at`) it holds back titles with conflicts (`pending`); "Şimdi eşitle" asks about them.
+  claiming `checked_at`) it holds back titles with conflicts (`pending`); "Şimdi eşitle" asks about them. Trakt's tokens are
+  sealed (`secret.ts`; never sent to the browser) and revoked on disconnect; a sync reads only when `/sync/last_activities`
+  changed (`cursor`) and reads the API's answers as the export (`traktFile`), keeping days of plays marked together.
 - "Nerede izlenir" (`src/modules/watch`) shows JustWatch's offers from TMDB's `/watch/providers` (one request per item for
   every country, filtered on the server) and always credits JustWatch. The country is `users.country`, else Vercel's
   `x-vercel-ip-country` for that request (never stored), else TR (`resolveCountry`); every view offers "Ülkeyi

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { toActionState } from "@/lib/action-state";
 import { requireUser } from "@/modules/auth/session";
 import { PROVIDER_AT, PROVIDER_LABEL, syncNotice } from "./domain";
-import { connectLetterboxd, disconnect, setConnectionPrivacy, syncNow, type SyncQuestion } from "./service";
+import { connectLetterboxd, disconnect, setConnectionMedia, setConnectionPrivacy, syncNow, type SyncQuestion } from "./service";
+import { readMedia } from "./trakt";
 
 // The connections page: connect, "Şimdi eşitle" (asking first when Claquette has other values), the privacy
 // of what comes, disconnect.
@@ -62,5 +63,19 @@ export async function disconnectAction(provider: z.input<typeof providerSchema>)
     return { notice: `${PROVIDER_LABEL[parsed]} bağlantısı kaldırıldı. Getirdikleri günlüğünde kalır.` };
   } catch (error) {
     return failure(error, "Kaldırılamadı.");
+  }
+}
+
+/** What a Trakt connection brings (films, series): at least one. */
+export async function setConnectionMediaAction(provider: z.input<typeof providerSchema>, media: string[]): Promise<{ ok: true } | Failure> {
+  const user = await requireUser();
+  const chosen = readMedia(z.array(z.string().max(20)).max(5).parse(media));
+  if (!chosen) return { error: "En az birini seç." };
+  try {
+    await setConnectionMedia(user.id, providerSchema.parse(provider), chosen);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return failure(error, "Kaydedilemedi.");
   }
 }

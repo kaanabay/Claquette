@@ -8,9 +8,10 @@ import { toast } from "@/components/ui/toaster";
 import { useFieldId } from "@/components/ui/use-field-id";
 import { formatShortDate } from "@/lib/short-date";
 import { ConflictChoice, type ConflictPolicy } from "@/modules/imports/components/import-choices";
-import { connectLetterboxdAction, disconnectAction, setConnectionPrivacyAction, syncNowAction } from "../actions";
+import { connectLetterboxdAction, disconnectAction, setConnectionMediaAction, setConnectionPrivacyAction, syncNowAction } from "../actions";
 import { PROVIDER_AT, PROVIDER_LABEL, type Provider } from "../domain";
 import type { ConnectionView } from "../queries";
+import { TRAKT_MEDIA } from "../trakt";
 
 type Conflicts = { key: string; title: string; lines: string[] }[];
 
@@ -77,6 +78,7 @@ export function ConnectionPanel({ connection }: { connection: ConnectionView }) 
   const [policy, setPolicy] = useState<ConflictPolicy>("source");
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const [isPrivate, setPrivate] = useState(connection.isPrivate);
+  const [media, setMedia] = useState(connection.mediaTypes);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,6 +108,20 @@ export function ConnectionPanel({ connection }: { connection: ConnectionView }) 
       const result = await setConnectionPrivacyAction(provider, next);
       if ("error" in result) {
         setPrivate(!next);
+        setError(result.error);
+      }
+    });
+  };
+
+  const saveMedia = (value: string, on: boolean) => {
+    const next = TRAKT_MEDIA.map((option) => option.value).filter((option) => (option === value ? on : media.includes(option)));
+    if (next.length === 0) return;
+    const before = media;
+    setMedia(next);
+    startTransition(async () => {
+      const result = await setConnectionMediaAction(provider, next);
+      if ("error" in result) {
+        setMedia(before);
         setError(result.error);
       }
     });
@@ -158,6 +174,23 @@ export function ConnectionPanel({ connection }: { connection: ConnectionView }) 
           </Button>
         </div>
       )}
+
+      {provider === "trakt" ? (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1 font-medium">Neler gelsin?</legend>
+          {TRAKT_MEDIA.map((option) => (
+            <label key={option.value} className="flex items-center gap-2.5">
+              <Checkbox
+                checked={media.includes(option.value)}
+                disabled={pending || (media.length === 1 && media.includes(option.value))}
+                onChange={(event) => saveMedia(option.value, event.currentTarget.checked)}
+              />
+              {option.label}
+            </label>
+          ))}
+          <span className="text-xs text-muted-foreground">Diziler sezon sezon gelir: bir sezon, bütün bölümlerini izlediğin gün günlüğe yazılır.</span>
+        </fieldset>
+      ) : null}
 
       <label className="flex items-start gap-2.5">
         <Checkbox className="mt-0.5" checked={isPrivate} onChange={(event) => savePrivacy(event.currentTarget.checked)} disabled={pending} />
