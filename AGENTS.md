@@ -146,7 +146,10 @@ Rules that keep this codebase working:
   the item having diary rows, a mark of the person on the catalog item, not of the list. It shows on every list of
   theirs holding the item and stays after the item leaves the list; watching again is another row ("Yeniden"). The
   diary (`/diary`) also takes items on no list. Shared lists keep their own progress (`entry_progress`); whatever says
-  "finished" reads both (`itemFinish`, `loadFinishedShelf`, `loadDiary`, `src/modules/lists/finishes.ts`). Others see
+  "finished" reads both (`itemFinish`, `loadFinishedShelf`, `loadDiary`, `src/modules/lists/finishes.ts`). In the diary a
+  shared list's finish and a diary row of the same item at most 7 days apart (or a row without a day) are one watch: the
+  row shows, naming the list (`pairSharedFinishes`, `SAME_WATCH_DAYS`); this is read that way, nothing is merged in the
+  data, and the import pairs only with diary rows. Others see
   a diary row only if its list is open to them now, or it has no list and isn't kept private (`entryIsVisible`).
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
   (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)

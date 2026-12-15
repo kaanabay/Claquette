@@ -22,7 +22,9 @@ export function diaryPickCandidates(rows: readonly DiaryRow[], finished: Readonl
             ? { href: `/entries/${source.entryId}`, label: "Ögeyi aç" }
             : source.listId
               ? { href: `/lists/${source.listId}`, label: "Listeyi aç" }
-              : null,
+              : source.shared[0]
+                ? { href: `/entries/${source.shared[0].entryId}`, label: "Ögeyi aç" }
+                : null,
         listTitle: null,
         externalUrl: null,
         filterKey: row.filterKey,

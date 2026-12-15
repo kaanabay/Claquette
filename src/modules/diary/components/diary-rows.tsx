@@ -1,7 +1,7 @@
 import { Lock, RotateCcw, Star } from "lucide-react";
 import Link from "next/link";
 import { Fold, ShowMore } from "@/components/fold";
-import { FilterItem } from "@/components/item-filter";
+import { FilteredCount, FilterItem } from "@/components/item-filter";
 import { formatShortDate, fromDayValue } from "@/lib/short-date";
 import { AddToListMenu } from "@/modules/lists/components/add-to-list";
 import { MediaCover } from "@/modules/media/components/media-cover";
@@ -14,7 +14,8 @@ import { DiaryRowMenu } from "./diary-row-menu";
 type Holding = Readonly<Record<string, readonly string[]>>;
 
 /**
- * The diary month by month: the latest month open, earlier ones folded (a search opens them). The owner
+ * The diary month by month: the latest month open, earlier ones folded (a search opens them), each counting
+ * what the page's filter leaves. The owner
  * (`editable`) changes or deletes their own rows; a shared list's finish is changed on its item's page.
  */
 export function DiaryMonths({ rows, editable, holding }: { rows: DiaryRow[]; editable: boolean; holding: Holding }) {
@@ -28,7 +29,10 @@ export function DiaryMonths({ rows, editable, holding }: { rows: DiaryRow[]; edi
           items={group.rows.map((row) => row.filterKey)}
           title={
             <>
-              {group.label} <span className="font-normal text-muted-foreground">({group.rows.length})</span>
+              {group.label}{" "}
+              <span className="font-normal text-muted-foreground">
+                (<FilteredCount items={group.rows.map((row) => row.filterKey)} />)
+              </span>
             </>
           }
         >
@@ -94,11 +98,21 @@ function DiaryRowItem({ row, editable, holding }: { row: DiaryRow; editable: boo
             <Link href={`/entries/${source.entryId}`} className="hover:underline">
               {source.title}
             </Link>
-          ) : source.listId ? (
-            <Link href={`/lists/${source.listId}`} className="hover:underline">
-              {source.listTitle}
-            </Link>
-          ) : null}
+          ) : (
+            <>
+              {source.listId ? (
+                <Link href={`/lists/${source.listId}`} className="hover:underline">
+                  {source.listTitle}
+                </Link>
+              ) : null}
+              {/* The same watch, finished in a shared list too. */}
+              {source.shared.map((finish) => (
+                <Link key={finish.entryId} href={`/entries/${finish.entryId}`} className="hover:underline">
+                  {finish.title}
+                </Link>
+              ))}
+            </>
+          )}
           {editable && source.kind === "diary" && !source.visibleToOthers ? (
             <span className="flex items-center gap-1" title="Bu kaydı yalnız sen görürsün">
               <Lock className="size-3" aria-hidden /> Yalnız sen

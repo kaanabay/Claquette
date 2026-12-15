@@ -58,6 +58,32 @@ export function compareDays(a: string | null, b: string | null): number {
   return b.localeCompare(a);
 }
 
+/** A diary row and a finish of the same item at most this many days apart are one watch, logged in two places. */
+export const SAME_WATCH_DAYS = 7;
+
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+
+/**
+ * Which of the person's diary rows each shared list's finish is the same watch as (an import or a diary
+ * entry beside "Bitirdim" in a shared list): a row of the same item on the nearest day at most
+ * SAME_WATCH_DAYS away (the later on a tie), else one without a day. A finish with neither is its own watch.
+ */
+export function pairSharedFinishes<R extends { media: { id: string }; day: string | null }, F extends { media: { id: string }; day: string }>(
+  rows: readonly R[],
+  finishes: readonly F[],
+): Map<F, R> {
+  const pairs = new Map<F, R>();
+  for (const finish of finishes) {
+    const same = rows.filter((row) => row.media.id === finish.media.id);
+    const near = same
+      .filter((row): row is R & { day: string } => row.day !== null && Math.abs(dayNumber(row.day) - dayNumber(finish.day)) <= SAME_WATCH_DAYS)
+      .sort((a, b) => Math.abs(dayNumber(a.day) - dayNumber(finish.day)) - Math.abs(dayNumber(b.day) - dayNumber(finish.day)) || b.day.localeCompare(a.day))[0];
+    const row = near ?? same.find((candidate) => candidate.day === null);
+    if (row) pairs.set(finish, row);
+  }
+  return pairs;
+}
+
 /** "“Stalker” günlüğüne eklendi." / "3 öge günlüğüne eklendi." */
 export const loggedNotice = (count: number, title?: string): string =>
   count === 1 && title ? `“${title}” günlüğüne eklendi.` : `${count} öge günlüğüne eklendi.`;

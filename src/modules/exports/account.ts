@@ -145,7 +145,10 @@ export async function loadAccountData(userId: string): Promise<AccountData> {
       rating: row.rating,
       rewatch: row.rewatch,
       note: row.note,
-      where: row.source.kind === "shared" ? row.source.title : row.source.listTitle,
+      where:
+        row.source.kind === "shared"
+          ? row.source.title
+          : [row.source.listTitle, ...row.source.shared.map((finish) => finish.title)].filter(Boolean).join(", ") || null,
       // Shared lists are seen by their group anyway.
       visibleToOthers: row.source.kind === "shared" || row.source.visibleToOthers,
     })),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupByMonth, isRewatch, loggedNotice, monthLabel } from "./domain";
+import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupByMonth, isRewatch, loggedNotice, monthLabel, pairSharedFinishes } from "./domain";
 
 describe("entryIsVisible", () => {
   it("shows the owner everything", () => {
@@ -90,5 +90,38 @@ describe("countTypes", () => {
       { slug: "movie", label: "Film", icon: "🎬", count: 2 },
       { slug: "book", label: "Kitap", icon: "📚", count: 1 },
     ]);
+  });
+});
+
+describe("pairSharedFinishes", () => {
+  const row = (id: string, media: string, day: string | null) => ({ id, media: { id: media }, day });
+  const finish = (id: string, media: string, day: string) => ({ id, media: { id: media }, day });
+  const paired = (rows: ReturnType<typeof row>[], finishes: ReturnType<typeof finish>[]) =>
+    Object.fromEntries([...pairSharedFinishes(rows, finishes)].map(([f, r]) => [f.id, r.id]));
+
+  it("takes a row of the same item on the same day, or a few days off, as the same watch", () => {
+    expect(paired([row("d1", "klute", "2026-12-03")], [finish("s1", "klute", "2026-12-03")])).toEqual({ s1: "d1" });
+    expect(paired([row("d1", "network", "2026-11-15")], [finish("s1", "network", "2026-11-17")])).toEqual({ s1: "d1" });
+    expect(paired([row("d1", "network", "2026-11-24")], [finish("s1", "network", "2026-11-17")])).toEqual({ s1: "d1" });
+  });
+
+  it("keeps a finish further away, or of another item, as its own watch", () => {
+    expect(paired([row("d1", "network", "2026-11-25")], [finish("s1", "network", "2026-11-17")])).toEqual({});
+    expect(paired([row("d1", "klute", "2026-11-17")], [finish("s1", "network", "2026-11-17")])).toEqual({});
+  });
+
+  it("picks the nearest row, the later on a tie", () => {
+    const rows = [row("early", "x", "2026-11-10"), row("near", "x", "2026-11-16"), row("far", "x", "2026-11-22")];
+    expect(paired(rows, [finish("s1", "x", "2026-11-15")])).toEqual({ s1: "near" });
+    expect(paired([row("before", "x", "2026-11-13"), row("after", "x", "2026-11-17")], [finish("s1", "x", "2026-11-15")])).toEqual({ s1: "after" });
+  });
+
+  it("falls back to a row without a day", () => {
+    expect(paired([row("undated", "x", null)], [finish("s1", "x", "2026-11-15")])).toEqual({ s1: "undated" });
+    expect(paired([row("undated", "x", null), row("dated", "x", "2026-11-14")], [finish("s1", "x", "2026-11-15")])).toEqual({ s1: "dated" });
+  });
+
+  it("lets one row stand for the same item finished in two shared lists", () => {
+    expect(paired([row("d1", "x", "2026-11-15")], [finish("a", "x", "2026-11-15"), finish("b", "x", "2026-11-16")])).toEqual({ a: "d1", b: "d1" });
   });
 });

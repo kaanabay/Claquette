@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ItemFilterBar, ItemFilterProvider, ShowLinkedItem, type TypeCount } from "@/components/item-filter";
+import { FilteredCount, ItemFilterBar, ItemFilterProvider, ShowLinkedItem, type TypeCount } from "@/components/item-filter";
 import { BackLink, PageSkeleton } from "@/components/page-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -194,7 +194,10 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
                   ) : null
                 }
               >
-                Ögeler <span className="font-normal text-muted-foreground">({items.length})</span>
+                Ögeler{" "}
+                <span className="font-normal text-muted-foreground">
+                  (<FilteredCount items={filterKeys} />)
+                </span>
               </SectionTitle>
               {items.length > 0 ? (
                 <>

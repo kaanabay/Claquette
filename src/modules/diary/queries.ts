@@ -10,7 +10,7 @@ import { titleColumns } from "@/modules/media/columns";
 import { mediaFilterKey } from "@/modules/media/filter-key";
 import { listMediaTypes } from "@/modules/media/service";
 import type { Viewer } from "@/modules/lists/domain";
-import { compareDays, entryIsVisible } from "./domain";
+import { compareDays, entryIsVisible, pairSharedFinishes } from "./domain";
 import { watchesIn } from "./year";
 
 const diaryMedia = {
@@ -34,7 +34,16 @@ export type DiaryRow = {
   rewatch: boolean;
   note: string | null;
   source:
-    | { kind: "diary"; id: string; listId: string | null; listTitle: string | null; isPrivate: boolean; visibleToOthers: boolean }
+    | {
+        kind: "diary";
+        id: string;
+        listId: string | null;
+        listTitle: string | null;
+        isPrivate: boolean;
+        visibleToOthers: boolean;
+        /** Shared lists' finishes that are this same watch (`pairSharedFinishes`): shown here, not as rows of their own. */
+        shared: { entryId: string; title: string }[];
+      }
     | { kind: "shared"; entryId: string; title: string };
   filterKey: FilterKey;
 };
@@ -45,7 +54,8 @@ const byDay = (a: DiaryRow, b: DiaryRow) => compareDays(a.day, b.day) || b.creat
 /**
  * A person's diary as the viewer may see it: every diary row (others: only `entryIsVisible` ones) and
  * every item they finished in the shared lists of `groupIds` ("all" for the site admin), on its day.
- * Watching something again is another row. Newest first.
+ * Watching something again is another row; a shared list's finish that a diary row the viewer sees already
+ * logs (`pairSharedFinishes`) is that row, not another one. Newest first.
  */
 export async function loadDiary(
   personId: string,
@@ -99,30 +109,37 @@ export async function loadDiary(
           ),
   ]);
 
-  const rows: DiaryRow[] = [];
-  for (const row of own) {
+  const diary = own.flatMap((row) => {
+    if (!entryIsVisible(scope.viewer, row)) return [];
     // "Others" on the person's own page: the people in their groups.
-    const visibleToOthers = entryIsVisible("contact", row);
-    if (!entryIsVisible(scope.viewer, row)) continue;
-    rows.push({
+    return [{ ...row, visibleToOthers: entryIsVisible("contact", row), shared: [] as { entryId: string; title: string; rating: number | null; day: string }[] }];
+  });
+  const finishes = shared.map((row) => ({ ...row, finishedAt: row.completedAt ?? row.updatedAt, day: toDayValue(row.completedAt ?? row.updatedAt) }));
+  const pairs = pairSharedFinishes(diary, finishes);
+  for (const [finish, row] of pairs) row.shared.push({ entryId: finish.entryId, title: finish.challengeTitle, rating: finish.rating, day: finish.day });
+
+  const rows: DiaryRow[] = diary.map((row) => {
+    const shared = row.shared.map(({ entryId, title }) => ({ entryId, title }));
+    return {
       key: `d:${row.id}`,
-      day: row.day,
+      // A row without a day takes the day the shared list knows.
+      day: row.day ?? row.shared[0]?.day ?? null,
       createdAt: row.createdAt,
       media: row.media,
       type: row.type,
-      rating: row.rating,
+      rating: row.rating ?? row.shared.find((finish) => finish.rating !== null)?.rating ?? null,
       rewatch: row.rewatch,
       note: row.note,
-      source: { kind: "diary", id: row.id, listId: row.listId, listTitle: row.listTitle, isPrivate: row.isPrivate, visibleToOthers },
-      filterKey: { ...mediaFilterKey(row.media, [row.listTitle, row.note]), id: row.id },
-    });
-  }
-  for (const row of shared) {
-    const finishedAt = row.completedAt ?? row.updatedAt;
+      source: { kind: "diary", id: row.id, listId: row.listId, listTitle: row.listTitle, isPrivate: row.isPrivate, visibleToOthers: row.visibleToOthers, shared },
+      filterKey: { ...mediaFilterKey(row.media, [row.listTitle, row.note, ...shared.map((finish) => finish.title)]), id: row.id },
+    };
+  });
+  for (const row of finishes) {
+    if (pairs.has(row)) continue;
     rows.push({
       key: `s:${row.entryId}`,
-      day: toDayValue(finishedAt),
-      createdAt: finishedAt,
+      day: row.day,
+      createdAt: row.finishedAt,
       media: row.media,
       type: row.type,
       rating: row.rating,

@@ -2,7 +2,7 @@
 // times each was finished, lists), and how that merges with what the person already has in Claquette.
 // The export is read in the browser (archive.ts); the server finds each title in the catalog (match.ts)
 // and writes (service.ts). The shared lists are never touched: an import is the person's own history.
-import { DIARY_NOTE_MAX } from "@/modules/diary/domain";
+import { DIARY_NOTE_MAX, SAME_WATCH_DAYS } from "@/modules/diary/domain";
 import { titleFold } from "@/modules/media/providers/matching";
 
 export type ImportSource = "letterboxd" | "goodreads";
@@ -113,7 +113,7 @@ export type RowUpdate = {
 export type TitlePlan = { inserts: SourceWatch[]; updates: RowUpdate[] };
 
 /** A Claquette row and a dated watch at most this many days apart are the same watch, logged on different days. */
-export const PAIR_WINDOW_DAYS = 7;
+export const PAIR_WINDOW_DAYS = SAME_WATCH_DAYS;
 
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
