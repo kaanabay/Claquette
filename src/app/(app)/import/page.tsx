@@ -36,7 +36,7 @@ async function ImportContent() {
           <Link href="/connections" className="font-medium text-primary underline-offset-4 hover:underline">
             Bağlantılar
           </Link>
-          : Letterboxd&apos;da yazdıkların kendiliğinden gelir.{" "}
+          : Letterboxd&apos;da ve Trakt&apos;ta işaretlediklerin kendiliğinden gelir.{" "}
           <span className="font-medium">Bağlantı kuracaksan önce onu kur, sonra dosyayı al; arada kayıt kaçmaz.</span>
         </p>
       </div>
