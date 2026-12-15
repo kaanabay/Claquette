@@ -1,14 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/modules/auth/session";
+import { isVerifier } from "@/modules/connections/pkce";
 import { connectTrakt } from "@/modules/connections/service";
 import { TRAKT_STATE_COOKIE, TRAKT_STATE_PATH } from "@/modules/connections/trakt-api";
 
 // Trakt sends the person back here (the redirect address registered on Trakt): with a code when they allowed
 // Claquette, with an error when they didn't. The `state` must be the one ../start left in the cookie, for the
-// same person; the connections page then says how it went (`?trakt=`).
+// same person; the code turns into tokens with the cookie's PKCE verifier. The connections page then says how it
+// went (`?trakt=`).
 
-const savedSchema = z.object({ state: z.string().min(20), media: z.array(z.enum(["movie", "tv"])).min(1), user: z.string().min(1) });
+const savedSchema = z.object({
+  state: z.string().min(20),
+  verifier: z.string().refine(isVerifier),
+  media: z.array(z.enum(["movie", "tv"])).min(1),
+  user: z.string().min(1),
+});
 
 function readSaved(value: string | undefined) {
   if (!value) return null;
@@ -35,7 +42,7 @@ export async function GET(request: NextRequest) {
   const code = params.get("code");
   if (!code) return back("failed");
   try {
-    return back(await connectTrakt(user.id, code.slice(0, 500), saved.media));
+    return back(await connectTrakt(user.id, code.slice(0, 500), saved.verifier, saved.media));
   } catch (error) {
     console.warn("[connections] trakt connect failed:", error);
     return back("failed");

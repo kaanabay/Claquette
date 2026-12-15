@@ -272,13 +272,13 @@ export async function connectLetterboxd(userId: string, value: string): Promise<
 }
 
 /**
- * Connects the person's Trakt with the code its page sent back: the tokens are kept sealed, `media` says
- * what comes (films, series). What they watch from now on comes; nothing watched before. "already": a
- * connection was there; it keeps its day and choices and takes the new permission.
+ * Connects the person's Trakt with the code its page sent back (and the PKCE verifier of that sign-in): the
+ * tokens are kept sealed, `media` says what comes (films, series). What they watch from now on comes; nothing
+ * watched before. "already": a connection was there; it keeps its day and choices and takes the new permission.
  */
-export async function connectTrakt(userId: string, code: string, media: TraktMedia[]): Promise<"connected" | "already"> {
+export async function connectTrakt(userId: string, code: string, verifier: string, media: TraktMedia[]): Promise<"connected" | "already"> {
   if (!traktConfigured()) throw new ConnectionError("Trakt bağlantısı bu sunucuda açık değil.");
-  const tokens = await exchangeTraktCode(code);
+  const tokens = await exchangeTraktCode(code, verifier);
   const handle = await traktUsername(tokens);
   const now = new Date();
   const inserted = await db

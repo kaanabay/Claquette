@@ -111,6 +111,12 @@ export default function AboutPage() {
               JustWatch&apos;tan. “Nerede izlenir?” bölümü kaynağı her seferinde JustWatch olarak gösterir.
             </p>
           </Source>
+
+          <Source name="Trakt" href="https://trakt.tv">
+            <p>Trakt&apos;ı bağlayanların izleme geçmişi ve puanları, kendi izinleriyle Trakt API&apos;sinden (Bağlantılar).</p>
+            <p className="font-medium text-foreground">Claquette uses Trakt but is not endorsed or certified by Trakt.</p>
+            <p>Claquette Trakt&apos;ı kullanır ancak Trakt tarafından onaylanmamış ya da sertifikalandırılmamıştır.</p>
+          </Source>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
           Afiş, kapak ve açıklamaların hakları sahiplerine aittir. Elle eklenen içerik ve görsel adresleri kullanıcılardan gelir.
@@ -176,7 +182,8 @@ export default function AboutPage() {
           </li>
           <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle
-            paylaşılmaz. Reklam ya da kullanım takibi aracı yoktur; tek çerez oturum çerezidir.
+            paylaşılmaz. Reklam ya da kullanım takibi aracı yoktur; tek çerez oturum çerezidir (Trakt&apos;ı bağlarken, Trakt&apos;ın
+            sayfasından dönene kadar on dakikalık bir çerez daha kullanılır).
           </li>
           <li>
             <span className="text-foreground">Profil fotoğrafı:</span> yüklediğin fotoğrafın ortası tarayıcında kare kesilip

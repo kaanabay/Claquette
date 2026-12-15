@@ -181,7 +181,7 @@ Rules that keep this codebase working:
   a catch-up minute (`CATCH_UP_ITEMS`) go undated unless the person keeps the day. "Geri al" on an import restores what it
   changed (`imports.changes`, `imports.link_changes`) and deletes what it added.
 - "Bağlantılar" (`src/modules/connections`, `/connections`) keep bringing what a person logs on Letterboxd (its public RSS
-  feed) or Trakt (its API, OAuth through `/api/connections/trakt/start` and `/callback`) from the moment they connect on; the history comes with an import file ("önce bağla, sonra dosyayı al"). A sync
+  feed) or Trakt (its API, OAuth with PKCE and no client secret through `/api/connections/trakt/start` and `/callback`) from the moment they connect on; the history comes with an import file ("önce bağla, sonra dosyayı al"). A sync
   is an import run of its own (`imports.automatic`) through the import's merge, so every watch rule applies; it leaves out
   what its links say was brought already (`changedOnly`), and its "Geri al" keeps those links (undone stays undone). On its
   own (`ConnectionSync` on opening the app, the daily cron; each connection at most every 15 minutes, one at a time by
