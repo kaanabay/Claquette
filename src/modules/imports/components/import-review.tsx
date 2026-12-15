@@ -15,7 +15,7 @@ import type { MatchResult } from "../match";
 /** How many of each kind show before "Daha fazla göster". */
 const FIRST = 10;
 
-const PROVIDERS = { movie: ["tmdb"], book: ["google_books", "open_library"] } as const;
+const PROVIDERS = { movie: ["tmdb"], book: ["google_books", "open_library"], tv: ["tmdb"] } as const;
 
 const describe = (candidate: ImportCandidate) =>
   [candidate.year, candidate.creators.slice(0, 2).join(", "), candidate.originalTitle].filter(Boolean).join(" · ");
@@ -54,7 +54,7 @@ function ReviewItem({ source, title, result, onResult }: { source: ImportFile["s
   const [pending, startTransition] = useTransition();
   const [found, setFound] = useState<ImportCandidate[] | null>(null);
   const [query, setQuery] = useState(title.title);
-  const icon = title.mediaType === "movie" ? "🎬" : "📚";
+  const icon = title.mediaType === "movie" ? "🎬" : title.mediaType === "tv" ? "📺" : "📚";
 
   const decide = (choice: ImportCandidate | null) =>
     startTransition(async () => {

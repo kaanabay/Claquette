@@ -44,6 +44,9 @@ export const lists = pgTable(
     // deletes it) and the source's name for it ("letterboxd:watchlist"), so the same file adds to it.
     importId: uuid("import_id").references(() => imports.id, { onDelete: "set null" }),
     importKey: text("import_key"),
+    // The catalog items imports have put on such a list (or found there): one the owner took off since is
+    // not put back by a later export.
+    importedItems: uuid("imported_items").array(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

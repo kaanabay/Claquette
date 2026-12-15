@@ -12,9 +12,10 @@ import { applyList, applyTitles, finishImport, previewTitles, startImport, undoI
 // The import page's steps, each called directly with a batch the browser sends (the export itself never
 // leaves the browser; only titles, days, ratings, rewatch marks and review texts do).
 
-const sourceSchema = z.enum(["letterboxd", "goodreads"]);
+const sourceSchema = z.enum(["letterboxd", "goodreads", "trakt"]);
 const keySchema = z.string().min(1).max(600);
-const MEDIA_OF: Record<ImportSource, "movie" | "book"> = { letterboxd: "movie", goodreads: "book" };
+/** What each source brings: Letterboxd films, Goodreads books, Trakt films and seasons. */
+const MEDIA_OF: Record<ImportSource, readonly ("movie" | "book" | "tv")[]> = { letterboxd: ["movie"], goodreads: ["book"], trakt: ["movie", "tv"] };
 
 const matchSchema = z.object({
   source: sourceSchema,
@@ -22,11 +23,13 @@ const matchSchema = z.object({
     .array(
       z.object({
         key: keySchema,
-        mediaType: z.enum(["movie", "book"]),
+        mediaType: z.enum(["movie", "book", "tv"]),
         title: z.string().trim().min(1).max(300),
         year: z.number().int().min(1800).max(2100).nullable(),
         creators: z.array(z.string().max(200)).max(10),
         isbns: z.array(z.string().regex(/^[0-9X]{10,13}$/)).max(2),
+        tmdb: z.number().int().positive().max(1e9).nullable().optional(),
+        season: z.number().int().min(1).max(500).nullable().optional(),
       }),
     )
     .min(1)
@@ -42,7 +45,9 @@ export async function matchImportAction(input: z.input<typeof matchSchema>): Pro
   const parsed = matchSchema.safeParse(input);
   if (!parsed.success) return { error: "Dosyadaki başlıklar okunamadı." };
   const { source, titles } = parsed.data;
-  if (titles.some((title) => title.mediaType !== MEDIA_OF[source])) return { error: "Dosyadaki başlıklar okunamadı." };
+  if (titles.some((title) => !MEDIA_OF[source].includes(title.mediaType) || (title.mediaType === "tv") !== (title.season != null))) {
+    return { error: "Dosyadaki başlıklar okunamadı." };
+  }
   try {
     return { results: await matchTitles(user.id, source, titles) };
   } catch (error) {
@@ -59,6 +64,8 @@ const candidateSchema = z.object({
   year: z.number().int().nullable(),
   creators: z.array(z.string().max(200)).max(10),
   imageUrl: z.url().max(1000).nullable(),
+  seasonNumber: z.number().int().min(1).optional(),
+  episodes: z.number().int().min(0).nullable().optional(),
 });
 
 const decideSchema = z.object({ source: sourceSchema, key: keySchema, choice: candidateSchema.nullable() });
@@ -69,8 +76,11 @@ export async function decideImportMatchAction(input: z.input<typeof decideSchema
   const parsed = decideSchema.safeParse(input);
   if (!parsed.success) return { error: "Seçim kaydedilemedi." };
   const { source, key, choice } = parsed.data;
-  const mediaType = MEDIA_OF[source];
-  if (choice && (choice.mediaType !== mediaType || !PROVIDER_OF[mediaType].includes(choice.provider))) return { error: "Seçim kaydedilemedi." };
+  // A person picks films and books (a season is found by its series' TMDB id, or not at all).
+  const mediaType = MEDIA_OF[source][0];
+  if (choice && (choice.mediaType !== mediaType || !PROVIDER_OF[mediaType].includes(choice.provider) || choice.seasonNumber !== undefined)) {
+    return { error: "Seçim kaydedilemedi." };
+  }
   try {
     return { result: await decideMatch(user.id, source, key, choice) };
   } catch (error) {
@@ -84,6 +94,7 @@ const watchSchema = z.object({
   rating: z.number().int().min(1).max(10).nullable(),
   rewatch: z.boolean(),
   note: z.string().max(DIARY_NOTE_MAX).nullable(),
+  keep: z.boolean().optional(),
 });
 const titlesSchema = z.array(z.object({ key: keySchema, watches: z.array(watchSchema).max(200) })).min(1).max(40);
 

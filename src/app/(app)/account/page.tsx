@@ -109,7 +109,7 @@ async function Account() {
       <Card>
         <CardHeader>
           <CardTitle>Başka sitelerden aktar</CardTitle>
-          <CardDescription>Letterboxd ve Goodreads geçmişin günlüğüne, istersen listelerin de kişisel listelerine.</CardDescription>
+          <CardDescription>Letterboxd, Goodreads ve Trakt geçmişin günlüğüne, istersen listelerin de kişisel listelerine.</CardDescription>
         </CardHeader>
         <CardContent>
           <Link href="/import" className={buttonVariants({ variant: "outline", className: "self-start" })}>

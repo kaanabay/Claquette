@@ -4,7 +4,7 @@ import { createdAt, updatedAt } from "./columns";
 
 // Importing someone's history from another site (see src/modules/imports): their own export file, read in
 // their browser. What it brings goes into their diary and personal lists, never into the shared lists.
-export const importSource = pgEnum("import_source", ["letterboxd", "goodreads"]);
+export const importSource = pgEnum("import_source", ["letterboxd", "goodreads", "trakt"]);
 // running = being written (a closed page leaves it so; the same file uploaded again continues it).
 export const importStatus = pgEnum("import_status", ["running", "done", "undone"]);
 
@@ -34,11 +34,15 @@ export const imports = pgTable(
     updated: integer("updated").notNull().default(0),
     listItems: integer("list_items").notNull().default(0),
     changes: jsonb("changes").$type<ImportChange[]>().notNull().default([]),
+    linkChanges: jsonb("link_changes").$type<ImportLinkChange[]>().notNull().default([]),
     createdAt: createdAt(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [index("imports_user_idx").on(t.userId, t.createdAt)],
 );
+
+/** An import link as it was before a run changed it (null: the run made it), to put back on "Geri al". */
+export type ImportLinkChange = { key: string; before: { entryId: string; merged: boolean; seen: ImportSeen | null; importId: string | null } | null };
 
 /** A catalog item an imported title may be: what the import page shows to pick from. */
 export type ImportCandidate = {
@@ -50,6 +54,9 @@ export type ImportCandidate = {
   year: number | null;
   creators: string[];
   imageUrl: string | null;
+  /** A season of a series: its number and how many episodes it has (an import counts a season finished by them). */
+  seasonNumber?: number;
+  episodes?: number | null;
 };
 
 // matched = found (by the import or picked by the person); uncertain = candidates to pick from;
@@ -76,4 +83,30 @@ export const importMatches = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.source, t.sourceKey] })],
+);
+
+/** What the source said about a watch when it was last imported (a note as its hash): see planTitle. */
+export type ImportSeen = { day: string | null; rating: number | null; rewatch: boolean; note: string | null };
+
+// Every watch an import has brought, by the source's name for it ("letterboxd:diary:…", "trakt:history:…"),
+// and the diary row it went to: its own row, or (`merged`) the row its rating and note went to. The row id
+// is no foreign key on purpose: when the person deletes the row, the link stays and says so, and the same
+// watch is never brought back by a later export (a row put back with "Geri al" keeps its id, so it is found
+// again). `seen` is what the source said last time: a later export changes only what changed there since,
+// so an edit made in Claquette stays (null: not known, for links made before it was kept).
+export const importLinks = pgTable(
+  "import_links",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    entryId: uuid("entry_id").notNull(),
+    merged: boolean("merged").notNull().default(false),
+    seen: jsonb("seen").$type<ImportSeen>(),
+    // The run that made or last changed the link ("Geri al" puts it back as it was).
+    importId: uuid("import_id").references(() => imports.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] }), index("import_links_entry_idx").on(t.userId, t.entryId)],
 );

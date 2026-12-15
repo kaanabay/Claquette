@@ -6,26 +6,31 @@ import { titleColumns } from "@/modules/media/columns";
 import { googleBooksFind } from "@/modules/media/providers/google-books";
 import { titleFold } from "@/modules/media/providers/matching";
 import { openLibraryByIsbn, openLibraryFind } from "@/modules/media/providers/open-library";
-import { tmdbFindMovies } from "@/modules/media/providers/tmdb";
-import type { FoundTitle } from "@/modules/media/providers/types";
+import { tmdbFindMovies, tmdbProvider } from "@/modules/media/providers/tmdb";
+import type { FoundTitle, SeasonOption } from "@/modules/media/providers/types";
 import { allTitles } from "@/modules/media/titles";
 import type { ImportSource } from "./domain";
 import { pickBook, pickFilm, type Picked } from "./pick";
 
 // Finding each title of an export in the catalog, asking the sources as little as possible:
 // - what a title turned out to be is kept per person (import_matches), so the same file uploaded
-//   again asks nothing; a match never changes, only "not found" is asked again, a day later;
+//   again asks nothing; a match never changes, only "not found" is asked again, a day later (and a
+//   season's episode count, which grows while it is on air);
 // - a title the catalog already holds (anyone added it) is taken from there;
-// - films: TMDB by name and year; books: by ISBN (Google Books, then Open Library), then by name
+// - films: by TMDB id when the export has it (Trakt), else TMDB by name and year; seasons: the series'
+//   seasons from TMDB, once per series; books: by ISBN (Google Books, then Open Library), then by name
 //   and author. Open Library is asked at most once a second, as it asks of unnamed clients.
 
 export type MatchRequest = {
   key: string;
-  mediaType: "movie" | "book";
+  mediaType: "movie" | "book" | "tv";
   title: string;
   year: number | null;
   creators: string[];
   isbns: string[];
+  /** TMDB's id of the film, or of a season's series. */
+  tmdb?: number | null;
+  season?: number | null;
 };
 
 export type MatchStatus = "matched" | "uncertain" | "missing" | "skipped";
@@ -35,7 +40,7 @@ export type MatchResult = { key: string; status: MatchStatus; choice: ImportCand
 /** "Not found" is asked again after this long (a source may have added the title meanwhile). */
 const RETRY_MISSING_MS = 24 * 60 * 60 * 1000;
 
-const PROVIDER_OF: Record<"movie" | "book", readonly string[]> = { movie: ["tmdb"], book: ["google_books", "open_library"] };
+const PROVIDER_OF: Record<"movie" | "book" | "tv", readonly string[]> = { movie: ["tmdb"], book: ["google_books", "open_library"], tv: ["tmdb"] };
 
 const candidate = (provider: string, mediaType: string, found: FoundTitle): ImportCandidate => ({ provider, mediaType, ...found });
 
@@ -94,6 +99,15 @@ async function catalogByName(mediaType: "movie" | "book", title: string) {
 }
 
 async function findFilm(request: MatchRequest): Promise<MatchResult> {
+  if (request.tmdb) {
+    // Named by its TMDB id: nothing to search (the catalog's names, when someone added it already).
+    const externalId = `movie:${request.tmdb}`;
+    const [known] = await catalogRows(and(eq(mediaItems.source, "tmdb"), eq(mediaItems.externalId, externalId)));
+    const choice: ImportCandidate = known
+      ? fromCatalog(known)
+      : { provider: "tmdb", externalId, mediaType: "movie", title: request.title, originalTitle: null, year: request.year, creators: [], imageUrl: null };
+    return { key: request.key, status: "matched", choice, candidates: [] };
+  }
   if (request.year !== null) {
     const known = (await catalogByName("movie", request.title)).filter((row) => row.year === request.year);
     if (known.length === 1) return { key: request.key, status: "matched", choice: fromCatalog(known[0]), candidates: [] };
@@ -138,6 +152,36 @@ async function findBook(request: MatchRequest): Promise<MatchResult> {
   return { key: request.key, status: candidates.length > 0 ? "uncertain" : "missing", choice: null, candidates };
 }
 
+/** A season of a series by TMDB's ids, with its episode count; each series is asked once per batch. */
+async function findSeason(request: MatchRequest, seasonsOf: Map<number, Promise<SeasonOption[]>>): Promise<MatchResult> {
+  const missing: MatchResult = { key: request.key, status: "missing", choice: null, candidates: [] };
+  if (!request.tmdb || !request.season) return missing;
+  let pending = seasonsOf.get(request.tmdb);
+  if (!pending) {
+    pending = tmdbProvider.getSeasons!(`tv:${request.tmdb}`);
+    seasonsOf.set(request.tmdb, pending);
+  }
+  const option = (await pending).find((season) => season.seasonNumber === request.season);
+  if (!option) return missing;
+  return {
+    key: request.key,
+    status: "matched",
+    choice: {
+      provider: "tmdb",
+      externalId: option.externalId,
+      mediaType: "tv",
+      title: request.title,
+      originalTitle: null,
+      year: option.year,
+      creators: [],
+      imageUrl: option.imageUrl,
+      seasonNumber: option.seasonNumber,
+      episodes: option.episodes,
+    },
+    candidates: [],
+  };
+}
+
 /** Runs `work` over `items`, at most `limit` at a time, keeping their order. */
 async function mapLimit<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
@@ -165,14 +209,17 @@ export async function matchTitles(userId: string, source: ImportSource, requests
     .where(and(eq(importMatches.userId, userId), eq(importMatches.source, source), inArray(importMatches.sourceKey, requests.map((request) => request.key))));
   const known = new Map(stored.map((row) => [row.sourceKey, row]));
   const books = requests.some((request) => request.mediaType === "book");
+  const seasonsOf = new Map<number, Promise<SeasonOption[]>>();
   return mapLimit(requests, books ? 2 : 4, async (request): Promise<MatchResult> => {
     const row = known.get(request.key);
-    if (row && (row.byPerson || row.status !== "missing" || Date.now() - row.updatedAt.getTime() < RETRY_MISSING_MS)) {
+    const fresh = row && Date.now() - row.updatedAt.getTime() < RETRY_MISSING_MS;
+    // Kept: a person's pick, a match (a season's only for a day: its episode count may grow), "not found" for a day.
+    if (row && (row.byPerson || fresh || (row.status !== "missing" && request.mediaType !== "tv"))) {
       return { key: request.key, status: row.status, choice: row.choice, candidates: row.candidates };
     }
     let result: MatchResult;
     try {
-      result = request.mediaType === "movie" ? await findFilm(request) : await findBook(request);
+      result = request.mediaType === "movie" ? await findFilm(request) : request.mediaType === "tv" ? await findSeason(request, seasonsOf) : await findBook(request);
     } catch (error) {
       console.warn(`[imports] matching ${request.mediaType} failed:`, error);
       return { key: request.key, status: "missing", choice: null, candidates: [] };

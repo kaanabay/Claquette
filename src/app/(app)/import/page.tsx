@@ -24,10 +24,11 @@ async function ImportContent() {
     <div className="flex flex-col gap-8">
       <div>
         <BackLink href="/diary">Günlüğüm</BackLink>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Letterboxd ve Goodreads&apos;ten aktar</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Letterboxd, Goodreads ve Trakt&apos;tan aktar</h1>
         <p className="mt-1 text-muted-foreground">
-          Geçmişini getir: izlediğin filmler ve okuduğun kitaplar günleriyle günlüğüne, puanların ve incelemelerinle; istersen listelerin de kişisel
-          listelerine. Ortak listelere dokunulmaz.
+          Geçmişini getir: izlediğin filmler, bitirdiğin sezonlar ve okuduğun kitaplar günleriyle günlüğüne, puanların ve incelemelerinle; istersen
+          listelerin de kişisel listelerine. Ortak listelere dokunulmaz. Aylar sonra yeni dosyayı yüklersen yalnız yeni ve değişenler gelir; burada
+          sildiklerin geri gelmez.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">

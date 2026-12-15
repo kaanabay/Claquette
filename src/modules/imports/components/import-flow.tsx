@@ -8,17 +8,30 @@ import { Checkbox, Label } from "@/components/ui/fields";
 import { toast } from "@/components/ui/toaster";
 import { useFieldId } from "@/components/ui/use-field-id";
 import { applyImportAction, applyImportListAction, finishImportAction, matchImportAction, previewImportAction, startImportAction, undoImportAction } from "../actions";
-import { readUpload, UploadError } from "../archive";
-import { batches, SOURCE_LABEL, summarize, titlesToMatch, type ImportFile } from "../domain";
+import { readUpload, UploadError, type Upload } from "../archive";
+import { batches, SOURCE_AT, SOURCE_LABEL, summarize, titlesToMatch, type ImportList, type ImportSource, type ImportTitle } from "../domain";
 import type { MatchResult } from "../match";
 import type { ImportPreview } from "../service";
+import { PARTIAL_LIST, seasonTitle, traktTitles } from "../trakt";
+import { CatchUpPicker, ConflictChoice, type ConflictPolicy } from "./import-choices";
 import { ImportReview } from "./import-review";
 
 type Phase = "pick" | "summary" | "matching" | "review" | "preview" | "writing" | "done";
 
 type Outcome = { importId: string; added: number; updated: number; listItems: number; failed: number; full: number; kept: boolean };
 
-const NOUN = { letterboxd: "film", goodreads: "kitap" } as const;
+const NOUN = { letterboxd: "film", goodreads: "kitap", trakt: "başlık" } as const;
+
+/** Who wins a conflict unless the person says otherwise: the export, but Claquette's against Trakt (people mostly log films elsewhere). */
+const DEFAULT_POLICY: Record<ImportSource, ConflictPolicy> = { letterboxd: "source", goodreads: "source", trakt: "keep" };
+
+const matched = (results: ReadonlyMap<string, MatchResult>, key: string) => results.get(key)?.status === "matched";
+
+/** A title as the server takes it: the marked-at time stays in the browser; `keep` when asked. */
+const toApply = (title: ImportTitle, keep?: (key: string) => boolean) => ({
+  key: title.key,
+  watches: title.watches.map(({ key, day, rating, rewatch, note }) => ({ key, day, rating, rewatch, note, ...(keep ? { keep: keep(key) } : {}) })),
+});
 
 function Progress({ done, total, label }: { done: number; total: number; label: string }) {
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -45,7 +58,7 @@ export function ImportFlow() {
   const fid = useFieldId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>("pick");
-  const [file, setFile] = useState<ImportFile | null>(null);
+  const [file, setFile] = useState<Upload | null>(null);
   const [reading, setReading] = useState(false);
   const [lists, setLists] = useState<Set<string>>(new Set());
   const [isPrivate, setPrivate] = useState(false);
@@ -54,6 +67,12 @@ export function ImportFlow() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Trakt: which media to bring, the catch-up watches whose day to keep, whether half-watched seasons go to a list.
+  const [kinds, setKinds] = useState({ movies: true, series: true });
+  const [useDay, setUseDay] = useState<Set<string>>(new Set());
+  const [partialList, setPartialList] = useState(false);
+  const [policy, setPolicy] = useState<ConflictPolicy>("source");
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
 
   const reset = () => {
     setPhase("pick");
@@ -74,6 +93,11 @@ export function ImportFlow() {
       setFile(read);
       setLists(new Set(read.lists.filter((list) => list.suggested).map((list) => list.key)));
       setResults(new Map());
+      setKinds({ movies: true, series: true });
+      setUseDay(new Set());
+      setPartialList(false);
+      setPolicy(DEFAULT_POLICY[read.source]);
+      setFlipped(new Set());
       setPhase("summary");
     } catch (error) {
       toast(error instanceof UploadError ? error.message : "Dosya okunamadı.", { isError: true });
@@ -83,8 +107,31 @@ export function ImportFlow() {
     }
   }
 
-  async function match(current: ImportFile) {
-    const wanted = titlesToMatch(current, lists);
+  /** What a Trakt file brings with the person's picks, once its seasons are found. */
+  const traktPlan = (current: Upload) =>
+    traktTitles(current, (key) => (matched(results, key) ? (results.get(key)!.choice?.episodes ?? null) : undefined), { ...kinds, useDay });
+
+  /** The titles to look up: a Trakt file's films and seasons as the person picked them. */
+  const toMatch = (current: Upload): ImportTitle[] =>
+    current.source === "trakt"
+      ? [...(kinds.movies ? current.titles : []), ...(kinds.series ? (current.seasons ?? []).map(seasonTitle) : [])]
+      : titlesToMatch(current, lists);
+
+  /** The titles to write: found, with watches. */
+  const toWrite = (current: Upload): ImportTitle[] =>
+    (current.source === "trakt" ? traktPlan(current).titles : current.titles).filter((title) => title.watches.length > 0 && matched(results, title.key));
+
+  /** The lists to write: those picked, and a Trakt file's half-watched seasons when asked. */
+  const listsToWrite = (current: Upload): ImportList[] => {
+    if (current.source !== "trakt") return current.lists.filter((list) => lists.has(list.key));
+    const partial = traktPlan(current).partial;
+    return partialList && partial.length > 0 ? [{ ...PARTIAL_LIST, items: partial.map((title) => ({ titleKey: title.key, note: null })), suggested: false }] : [];
+  };
+
+  const keepOf = (key: string) => (policy === "keep") !== flipped.has(key);
+
+  async function match(current: Upload) {
+    const wanted = toMatch(current);
     const known = new Map(results);
     const todo = wanted.filter((title) => !known.has(title.key));
     setProblem(null);
@@ -93,7 +140,16 @@ export function ImportFlow() {
     for (const batch of batches(todo, current.source === "goodreads" ? 8 : 25)) {
       const response = await matchImportAction({
         source: current.source,
-        titles: batch.map(({ key, mediaType, title, year, creators, isbns }) => ({ key, mediaType, title, year, creators: creators.slice(0, 10), isbns: isbns.slice(0, 2) })),
+        titles: batch.map(({ key, mediaType, title, year, creators, isbns, tmdb, season }) => ({
+          key,
+          mediaType,
+          title,
+          year,
+          creators: creators.slice(0, 10),
+          isbns: isbns.slice(0, 2),
+          tmdb: tmdb ?? null,
+          season: season ?? null,
+        })),
       });
       if ("error" in response) {
         setResults(new Map(known));
@@ -107,13 +163,14 @@ export function ImportFlow() {
     setPhase("review");
   }
 
-  async function runPreview(current: ImportFile) {
+  async function runPreview(current: Upload) {
     setProblem(null);
     setPhase("preview");
-    const titles = current.titles.filter((title) => title.watches.length > 0 && results.get(title.key)?.status === "matched");
-    const total: ImportPreview = { added: 0, updated: 0, skipped: 0, changes: [] };
+    setFlipped(new Set());
+    const titles = toWrite(current);
+    const total: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [] };
     setPreview(null);
-    for (const batch of batches(titles.map(({ key, watches }) => ({ key, watches })), 40)) {
+    for (const batch of batches(titles.map((title) => toApply(title)), 40)) {
       const response = await previewImportAction({ source: current.source, titles: batch });
       if ("error" in response) {
         setProblem(response.error);
@@ -121,12 +178,16 @@ export function ImportFlow() {
       }
       total.added += response.preview.added;
       total.updated += response.preview.updated;
+      total.dismissed += response.preview.dismissed;
       total.changes.push(...response.preview.changes);
+      total.conflicts.push(...response.preview.conflicts);
     }
-    setPreview({ ...total, skipped: current.titles.filter((title) => title.watches.length > 0).length - titles.length });
+    const brought = toMatch(current).filter((title) => title.watches.length > 0 || title.mediaType === "tv");
+    const skipped = brought.filter((title) => !matched(results, title.key)).length;
+    setPreview({ ...total, skipped });
   }
 
-  async function write(current: ImportFile) {
+  async function write(current: Upload) {
     setProblem(null);
     setPhase("writing");
     const started = await startImportAction(current.source);
@@ -134,12 +195,12 @@ export function ImportFlow() {
       setProblem(started.error);
       return;
     }
-    const titles = current.titles.filter((title) => title.watches.length > 0 && results.get(title.key)?.status === "matched");
-    const chosen = current.lists.filter((list) => lists.has(list.key));
-    const listItems = chosen.flatMap((list) => list.items.filter((item) => results.get(item.titleKey)?.status === "matched").map((item) => ({ list, item })));
+    const titles = toWrite(current);
+    const chosen = listsToWrite(current);
+    const listItems = chosen.flatMap((list) => list.items.filter((item) => matched(results, item.titleKey)).map((item) => ({ list, item })));
     const done = { importId: started.importId, added: 0, updated: 0, listItems: 0, failed: 0, full: 0 };
     setProgress({ done: 0, total: titles.length + listItems.length, label: "Yazılıyor" });
-    for (const batch of batches(titles.map(({ key, watches }) => ({ key, watches })), 20)) {
+    for (const batch of batches(titles.map((title) => toApply(title, keepOf)), 20)) {
       const response = await applyImportAction({ importId: started.importId, isPrivate, titles: batch });
       if ("error" in response) {
         setProblem(response.error);
@@ -151,7 +212,7 @@ export function ImportFlow() {
       setProgress((value) => ({ ...value, done: value.done + batch.length }));
     }
     for (const list of chosen) {
-      const items = list.items.filter((item) => results.get(item.titleKey)?.status === "matched");
+      const items = list.items.filter((item) => matched(results, item.titleKey));
       for (const batch of batches(items, 50)) {
         const response = await applyImportListAction({ importId: started.importId, list: { key: list.key, title: list.title, description: list.description }, items: batch });
         if ("error" in response) {
@@ -192,7 +253,7 @@ export function ImportFlow() {
   if (phase === "pick" || !file) {
     return (
       <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div className="rounded-lg border p-4 text-sm">
             <p className="font-medium">Letterboxd</p>
             <p className="mt-1 text-muted-foreground">
@@ -205,19 +266,26 @@ export function ImportFlow() {
               Masaüstü sitede My Books → Import and export → <span className="font-medium text-foreground">Export Library</span>. İnen CSV dosyasını seç.
             </p>
           </div>
+          <div className="rounded-lg border p-4 text-sm">
+            <p className="font-medium">Trakt</p>
+            <p className="mt-1 text-muted-foreground">
+              Sitede Settings → <span className="font-medium text-foreground">Data</span> bölümünden verini dışa aktar. İnen ZIP dosyasını açmadan seç.
+            </p>
+          </div>
         </div>
         <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <span>
-            Dosyan bu tarayıcıda açılır; kendisi sunucuya gitmez. Sunucuya yalnız başlıkların adı, yılı, yazarı ve ISBN&apos;i, bitirdiğin günler, puanların,
-            yeniden izleme işaretlerin ve incelemelerin gider. Filmler TMDB&apos;de, kitaplar Google Books ve Open Library&apos;de aranır.
+            Dosyan bu tarayıcıda açılır; kendisi sunucuya gitmez. Sunucuya yalnız başlıkların adı, yılı, yazarı, ISBN&apos;i ya da TMDB numarası, bitirdiğin
+            günler, puanların, yeniden izleme işaretlerin ve incelemelerin gider. Filmler ve diziler TMDB&apos;de, kitaplar Google Books ve Open Library&apos;de
+            aranır.
           </span>
         </p>
         <div>
           <Label htmlFor={fid("file")} className="sr-only">
             Dışa aktarma dosyası
           </Label>
-          <input ref={inputRef} id={fid("file")} type="file" accept=".zip,.csv" multiple className="sr-only" onChange={onFile} disabled={reading} />
+          <input ref={inputRef} id={fid("file")} type="file" accept=".zip,.csv,.json" multiple className="sr-only" onChange={onFile} disabled={reading} />
           <Button onClick={() => inputRef.current?.click()} disabled={reading}>
             {reading ? <Loader2 className="animate-spin" aria-hidden /> : <FileUp aria-hidden />} {reading ? "Okunuyor…" : "Dosya seç"}
           </Button>
@@ -228,9 +296,14 @@ export function ImportFlow() {
 
   const label = SOURCE_LABEL[file.source];
   const noun = NOUN[file.source];
+  const trakt = file.source === "trakt";
   const summary = summarize(file);
   const counts = { matched: 0, uncertain: 0, missing: 0, skipped: 0 };
   for (const result of results.values()) counts[result.status] += 1;
+  const shows = new Set((file.seasons ?? []).map((season) => season.show.tmdb ?? season.show.title)).size;
+  const plan = trakt && (phase === "review" || phase === "preview") ? traktPlan(file) : null;
+  const finishedSeasons = plan ? plan.titles.filter((title) => title.mediaType === "tv").length : 0;
+  const lead = trakt ? `${summary.titles} film` : `${summary.titles} ${noun}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -245,10 +318,32 @@ export function ImportFlow() {
 
       {phase === "summary" ? (
         <>
-          <ul className="list-inside list-disc text-sm">
-            <li>{`${summary.titles} ${noun} günlüğüne gidecek: ${summary.dated} kayıt günüyle, ${summary.undated} ${noun} tarihsiz`}</li>
-            <li>{`${summary.ratings} puan, ${summary.notes} ${file.source === "letterboxd" ? "inceleme" : "yorum"}`}</li>
-          </ul>
+          {trakt ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">Neleri getireyim?</legend>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox className="mt-0.5" checked={kinds.movies} onChange={(event) => setKinds({ ...kinds, movies: event.target.checked })} />
+                <span>
+                  Filmler
+                  <span className="block text-xs text-muted-foreground">{`${lead}: ${summary.dated} izleme günüyle, ${summary.undated} film tarihsiz, ${summary.ratings} puan`}</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox className="mt-0.5" checked={kinds.series} onChange={(event) => setKinds({ ...kinds, series: event.target.checked })} />
+                <span>
+                  Diziler
+                  <span className="block text-xs text-muted-foreground">
+                    {`${shows} dizi, ${(file.seasons ?? []).length} sezon. Bütün bölümlerini izlediğin sezonlar günlüğe gider, son bölümü işaretlediğin günle; kaç bölüm olduğuna TMDB'de bakılır.`}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+          ) : (
+            <ul className="list-inside list-disc text-sm">
+              <li>{`${summary.titles} ${noun} günlüğüne gidecek: ${summary.dated} kayıt günüyle, ${summary.undated} ${noun} tarihsiz`}</li>
+              <li>{`${summary.ratings} puan, ${summary.notes} ${file.source === "letterboxd" ? "inceleme" : "yorum"}`}</li>
+            </ul>
+          )}
           {file.lists.length > 0 ? (
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-sm font-medium">Kişisel liste olarak getir (gizli açılır)</legend>
@@ -278,9 +373,11 @@ export function ImportFlow() {
               <span className="block text-xs text-muted-foreground">İşaretlemezsen, günlüğe elle eklediklerin gibi gruplarındaki kişiler de görür.</span>
             </span>
           </label>
-          <p className="text-xs text-muted-foreground">Ortak listelere dokunulmaz. Aynı şey Claquette&apos;te de varsa, çakışan bilgide {label}&apos;daki geçerli olur.</p>
+          <p className="text-xs text-muted-foreground">
+            Ortak listelere dokunulmaz. Aynı şey Claquette&apos;te de varsa ve bilgileri farklıysa, önizlemede hangisinin geçerli olacağını sorarım.
+          </p>
           <div>
-            <Button onClick={() => void match(file)}>{`Başlıkları bul (${titlesToMatch(file, lists).length})`}</Button>
+            <Button onClick={() => void match(file)} disabled={toMatch(file).length === 0}>{`Başlıkları bul (${toMatch(file).length})`}</Button>
           </div>
         </>
       ) : null}
@@ -296,6 +393,26 @@ export function ImportFlow() {
             {counts.skipped > 0 ? `, ${counts.skipped} atlandı` : ""}.
           </p>
           <ImportReview file={file} results={results} onResult={(result) => setResults((current) => new Map(current).set(result.key, result))} />
+          {plan && kinds.series ? (
+            <section className="flex flex-col gap-2 text-sm" aria-label="Sezonlar">
+              <h4 className="font-medium">Sezonlar</h4>
+              <ul className="list-inside list-disc">
+                <li>{`${finishedSeasons} sezonu bitirmişsin: günlüğe gidecek`}</li>
+                {plan.partial.length > 0 ? <li>{`${plan.partial.length} sezon yarım kalmış (bütün bölümleri izlenmemiş): günlüğe gitmez`}</li> : null}
+                {plan.unknown > 0 ? <li>{`${plan.unknown} sezon TMDB'de bulunamadı: atlanır`}</li> : null}
+              </ul>
+              {plan.partial.length > 0 ? (
+                <label className="flex items-start gap-2">
+                  <Checkbox className="mt-0.5" checked={partialList} onChange={(event) => setPartialList(event.target.checked)} />
+                  <span>
+                    {`Yarım kalan sezonları gizli bir listeye ekle (“${PARTIAL_LIST.title}”)`}
+                    <span className="block text-xs text-muted-foreground">Kaldığın yeri unutmamak için. Sonra bitirirsen, yeni dosyayla günlüğüne gider.</span>
+                  </span>
+                </label>
+              ) : null}
+            </section>
+          ) : null}
+          {plan ? <CatchUpPicker items={plan.catchUp} useDay={useDay} onChange={setUseDay} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => void runPreview(file)}>Önizle</Button>
             {counts.uncertain + counts.missing > 0 ? <p className="text-xs text-muted-foreground">Seçmediklerin bu sefer atlanır; dosyayı yeniden yüklersen yine sorulur.</p> : null}
@@ -308,14 +425,14 @@ export function ImportFlow() {
           <>
             <ul className="list-inside list-disc text-sm">
               <li>{`${preview.added} yeni kayıt günlüğüne eklenecek`}</li>
-              {preview.updated > 0 ? <li>{`${preview.updated} kaydın bilgisi ${label}'dakiyle değişecek`}</li> : null}
+              {preview.updated > 0 ? <li>{`${preview.updated} kaydın bilgisi ${SOURCE_AT[file.source]}yle değişecek`}</li> : null}
               {preview.skipped > 0 ? <li>{`${preview.skipped} ${noun} bulunamadığı için atlanacak`}</li> : null}
-              {file.lists
-                .filter((list) => lists.has(list.key))
-                .map((list) => (
-                  <li key={list.key} className="wrap-anywhere">{`“${list.title}” listesine ${list.items.filter((item) => results.get(item.titleKey)?.status === "matched").length} öge`}</li>
-                ))}
+              {preview.dismissed > 0 ? <li>{`${preview.dismissed} kaydı Claquette'te sildiğin için yeniden eklenmeyecek`}</li> : null}
+              {listsToWrite(file).map((list) => (
+                <li key={list.key} className="wrap-anywhere">{`“${list.title}” listesine ${list.items.filter((item) => matched(results, item.titleKey)).length} öge`}</li>
+              ))}
             </ul>
+            <ConflictChoice conflicts={preview.conflicts} at={SOURCE_AT[file.source]} policy={policy} flipped={flipped} onPolicy={setPolicy} onFlipped={setFlipped} />
             {preview.changes.length > 0 ? (
               <details className="rounded-lg border p-3 text-sm">
                 <summary className="cursor-pointer font-medium">Değişecek kayıtlar</summary>

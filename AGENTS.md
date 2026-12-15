@@ -156,13 +156,18 @@ Rules that keep this codebase working:
   sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).
 - A diary row may have no day (`watched_on` null, shown under "Tarihsiz"): code reading days handles null (`compareDays`,
   `Dated`), the year summary skips such rows and "latest finish" orders them last.
-- Importing (`src/modules/imports`, `/import`) opens a Letterboxd or Goodreads export in the browser (only the rows to
-  write reach the server) and writes only the person's diary and personal lists, never shared lists. Each title's match is
-  kept per person (`import_matches`; only "missing" is retried after a day), so a re-upload asks no source again, and a
-  person's own pick is never overwritten. The source wins on every field it has (`planTitle`: same import key, then the
-  same day, then the nearest own row within 7 days). Rows and lists carry `import_key` (unique per person): a re-upload
-  never duplicates and a closed page resumes. "Geri al" on an import restores what it changed (`imports.changes`) and
-  deletes what it added.
+- Importing (`src/modules/imports`, `/import`) opens a Letterboxd, Goodreads or Trakt export in the browser (only the rows
+  to write reach the server) and writes only the person's diary and personal lists, never shared lists. Each title's match
+  is kept per person (`import_matches`; "missing" and seasons are asked again after a day), so a re-upload asks no source
+  again, and a person's own pick is never overwritten. Every watch brought is linked to its row (`import_links`, no FK on
+  purpose): a row the person deleted is never brought back, and `seen` (what the source said last time) lets a later export
+  change only what changed there. Pairing (`planTitle`): link, same day, nearest row within 7 days that no other watch of
+  the same source holds; a first dated watch takes an undated row. Where both sides have values the person picks per
+  conflict (`keep`; default source, Trakt: Claquette). Rows and lists carry `import_key` (unique per person): a re-upload
+  never duplicates and a closed page resumes. A list remembers what imports put on it (`imported_items`). Trakt
+  (`trakt.ts`): films by TMDB id; series season by season, finished once TMDB's episode count is played; watches marked in
+  a catch-up minute (`CATCH_UP_ITEMS`) go undated unless the person keeps the day. "Geri al" on an import restores what it
+  changed (`imports.changes`, `imports.link_changes`) and deletes what it added.
 - "Nerede izlenir" (`src/modules/watch`) shows JustWatch's offers from TMDB's `/watch/providers` (one request per item for
   every country, filtered on the server) and always credits JustWatch. The country is `users.country`, else Vercel's
   `x-vercel-ip-country` for that request (never stored), else TR (`resolveCountry`); every view offers "Ülkeyi

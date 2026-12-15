@@ -48,7 +48,7 @@ async function Diary() {
             </>
           ) : null}
           <Link href="/import" className="font-medium text-primary underline-offset-4 hover:underline">
-            Letterboxd ya da Goodreads&apos;ten aktar
+            Letterboxd, Goodreads ya da Trakt&apos;tan aktar
           </Link>
         </p>
       </div>

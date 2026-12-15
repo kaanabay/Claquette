@@ -1,13 +1,17 @@
-// Importing history from Letterboxd and Goodreads, as pure rules: what an export says (titles, the
+// Importing history from Letterboxd, Goodreads and Trakt, as pure rules: what an export says (titles, the
 // times each was finished, lists), and how that merges with what the person already has in Claquette.
 // The export is read in the browser (archive.ts); the server finds each title in the catalog (match.ts)
 // and writes (service.ts). The shared lists are never touched: an import is the person's own history.
+import type { ImportSeen } from "@/db/schema";
 import { DIARY_NOTE_MAX, SAME_WATCH_DAYS } from "@/modules/diary/domain";
 import { titleFold } from "@/modules/media/providers/matching";
 
-export type ImportSource = "letterboxd" | "goodreads";
+export type ImportSource = "letterboxd" | "goodreads" | "trakt";
 
-export const SOURCE_LABEL: Record<ImportSource, string> = { letterboxd: "Letterboxd", goodreads: "Goodreads" };
+export const SOURCE_LABEL: Record<ImportSource, string> = { letterboxd: "Letterboxd", goodreads: "Goodreads", trakt: "Trakt" };
+
+/** "Letterboxd'daki", "Goodreads'teki", "Trakt'taki": the site's name with "-daki", as Turkish says it. */
+export const SOURCE_AT: Record<ImportSource, string> = { letterboxd: "Letterboxd'daki", goodreads: "Goodreads'teki", trakt: "Trakt'taki" };
 
 /** One time a title was finished on the other site; `day` null when the site has no date for it. */
 export type SourceWatch = {
@@ -18,19 +22,27 @@ export type SourceWatch = {
   rating: number | null;
   rewatch: boolean;
   note: string | null;
+  /** Where Claquette has values of its own for this watch, keep them (the person's pick on the preview). */
+  keep?: boolean;
+  /** When the source says it was marked (Trakt), read in the browser only: it never goes to the server. */
+  at?: string;
 };
 
-/** A title of the export (a film, a book) and every time it was finished. */
+/** A title of the export (a film, a book, a season) and every time it was finished. */
 export type ImportTitle = {
-  /** "film:the godfather|1972", "book:4671". */
+  /** "film:the godfather|1972", "book:4671", "movie:1398" (by TMDB id), "season:1399:2". */
   key: string;
-  mediaType: "movie" | "book";
+  mediaType: "movie" | "book" | "tv";
   title: string;
   year: number | null;
   /** A book's authors (a film's director isn't in a Letterboxd export). */
   creators: string[];
   isbns: string[];
   watches: SourceWatch[];
+  /** TMDB's id when the export names it (Trakt; a season's is its series'): found without a search. */
+  tmdb?: number | null;
+  /** A season of a series (Trakt): its number. */
+  season?: number | null;
 };
 
 /** A list of the export (a watchlist, a Goodreads shelf), which can become a private personal list. */
@@ -44,7 +56,19 @@ export type ImportList = {
   suggested: boolean;
 };
 
-export type ImportFile = { source: ImportSource; titles: ImportTitle[]; lists: ImportList[] };
+/** A season of a series as Trakt has it: each episode play (a season counts as finished once every episode is). */
+export type SeasonPlays = {
+  /** "season:1399:2" (TMDB's series id, the season). */
+  key: string;
+  show: { title: string; year: number | null; tmdb: number | null };
+  season: number;
+  plays: { episode: number; at: string }[];
+  /** The person's rating of the season, or of the series (it goes to the last season finished). */
+  rating: number | null;
+  showRating: number | null;
+};
+
+export type ImportFile = { source: ImportSource; titles: ImportTitle[]; lists: ImportList[]; seasons?: SeasonPlays[] };
 
 /** A film by its name and year, the way every file of a Letterboxd export names it. */
 export const filmKey = (name: string, year: number | null) => `film:${titleFold(name)}|${year ?? ""}`;
@@ -99,119 +123,224 @@ export type ExistingRow = {
   rewatch: boolean;
   note: string | null;
   importKey: string | null;
+  /** The sources one of whose watches is this row (its own import key's, and linked ones). */
+  sources: readonly ImportSource[];
 };
+
+/** A watch an earlier import brought, as its link says: the row it went to, and what the source said then. */
+export type WatchLink = { entryId: string; merged: boolean; seen: ImportSeen | null };
 
 export type ChangedField = "day" | "rating" | "note" | "rewatch";
 
-/** What changes on an existing row: the source's values win wherever it has one that differs. */
+/** What changes on an existing row. */
 export type RowUpdate = {
   row: ExistingRow;
   set: { day?: string; rating?: number; note?: string; rewatch?: boolean; importKey?: string };
   fields: ChangedField[];
+  /** Of `fields`, those Claquette had another value for (a conflict the source won). */
+  conflicts: ChangedField[];
 };
 
-export type TitlePlan = { inserts: SourceWatch[]; updates: RowUpdate[] };
+type FieldValue = string | number | boolean | null;
+
+/** A watch the source and Claquette disagree on: the person picks which wins (`SourceWatch.keep`). */
+export type Conflict = { key: string; row: ExistingRow; fields: { field: ChangedField; ours: FieldValue; theirs: FieldValue }[] };
+
+/** A link to write after the run: to an existing row, or to the row an insert makes (by its watch key). */
+export type LinkWrite = { key: string; entryId: string | null; insertKey: string | null; merged: boolean; seen: ImportSeen };
+
+export type TitlePlan = {
+  inserts: SourceWatch[];
+  updates: RowUpdate[];
+  conflicts: Conflict[];
+  links: LinkWrite[];
+  /** Watches an earlier import brought whose row the person has deleted since: they stay away. */
+  dismissed: string[];
+};
 
 /** A Claquette row and a dated watch at most this many days apart are the same watch, logged on different days. */
 export const PAIR_WINDOW_DAYS = SAME_WATCH_DAYS;
 
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
+/** A short hash of a note (cyrb53): what a link keeps of it, never the text. */
+export function noteHash(note: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < note.length; i++) {
+    const code = note.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** What a link keeps of a watch: the source's own values. */
+export const seenOf = (watch: SourceWatch): ImportSeen => ({ day: watch.day, rating: watch.rating, rewatch: watch.rewatch, note: watch.note === null ? null : noteHash(watch.note) });
+
+/** The source a watch key names ("trakt:history:1" → "trakt"). */
+export const sourceOfKey = (key: string) => key.slice(0, key.indexOf(":")) as ImportSource;
+
+const comparable = (field: ChangedField, value: FieldValue) => (field === "note" && typeof value === "string" ? noteHash(value) : value);
+
 /**
  * How a title's watches merge into the person's diary rows for it:
- * 1. A row the same file wrote before (same `importKey`) is that watch.
- * 2. A dated watch is a row the person logged in Claquette on the same day, else the nearest one within
- *    PAIR_WINDOW_DAYS: the same watch, logged on two sites. Others are new rows (watching again).
- * 3. A watch without a day ("watched", date unknown) is a new row only when the title has no other row;
- *    otherwise its rating and note go to the latest row, unless that row's own watch brought one.
- * On a pair the source wins: its day, rating, note and rewatch flag replace Claquette's wherever it has
- * one that differs; nothing the source doesn't know is cleared. Nothing is deleted.
+ * 1. A watch an import brought before goes where its link says. If the person deleted that row since, the
+ *    watch stays away (`dismissed`); rows written before links were kept are found by their import key.
+ * 2. A dated watch is a row logged on the same day, else the nearest within PAIR_WINDOW_DAYS that no other
+ *    watch of this source is (those are other watches of it): the same watch, logged on two sites.
+ * 3. A first watch (not a rewatch) with a day takes a row without one: the same watch, its day now known
+ *    (a Letterboxd "watched" row, once the film is in the diary).
+ * 4. The other dated watches are new rows. A watch without a day is a new row only when the title has no
+ *    other row; otherwise its rating and note go to the latest row, unless that row's own watch brought one.
+ * On a pair a field changes only where the source has a value. What the source said last time (`seen`)
+ * tells who changed what since: a value changed only in Claquette stays, one changed only at the source is
+ * taken. Where both have values of their own (a conflict), the source's wins unless the watch says `keep`.
+ * Nothing is cleared, nothing deleted.
  */
-export function planTitle(watches: readonly SourceWatch[], existing: readonly ExistingRow[]): TitlePlan {
-  const pairs = new Map<SourceWatch, ExistingRow>();
-  const used = new Set<string>();
-  const pair = (watch: SourceWatch, row: ExistingRow) => {
-    pairs.set(watch, row);
-    used.add(row.id);
+export function planTitle(
+  source: ImportSource,
+  watches: readonly SourceWatch[],
+  existing: readonly ExistingRow[],
+  links: ReadonlyMap<string, WatchLink> = new Map(),
+): TitlePlan {
+  const rowById = new Map(existing.map((row) => [row.id, row]));
+  const pairs = new Map<SourceWatch, { row: ExistingRow; seen: ImportSeen | null }>();
+  const holder = new Map<string, SourceWatch>();
+  const dismissed: string[] = [];
+  const merged = new Map<SourceWatch, ImportSeen | null>();
+  const pair = (watch: SourceWatch, row: ExistingRow, seen: ImportSeen | null) => {
+    pairs.set(watch, { row, seen });
+    holder.set(row.id, watch);
   };
+  const open = (watch: SourceWatch) => !pairs.has(watch) && !merged.has(watch) && !dismissed.includes(watch.key);
+  const holds = (row: ExistingRow) => row.sources.includes(source);
 
   for (const watch of watches) {
-    const row = existing.find((candidate) => candidate.importKey === watch.key && !used.has(candidate.id));
-    if (row) pair(watch, row);
+    const link = links.get(watch.key);
+    if (!link) continue;
+    const row = rowById.get(link.entryId);
+    if (link.merged && watch.day !== null) continue; // given a day since: it pairs like a new watch
+    if (link.merged || (row && holder.has(row.id))) merged.set(watch, link.seen);
+    else if (!row) dismissed.push(watch.key);
+    else pair(watch, row, link.seen);
   }
-  // Only rows the person logged in Claquette pair by day; a row another import wrote is its own watch.
-  const free = (row: ExistingRow) => !used.has(row.id) && row.importKey === null && row.day !== null;
-  const dated = watches.filter((watch): watch is SourceWatch & { day: string } => watch.day !== null);
-  for (const watch of dated) {
-    if (pairs.has(watch)) continue;
-    const row = existing.find((candidate) => free(candidate) && candidate.day === watch.day);
-    if (row) pair(watch, row);
+  for (const watch of watches.filter(open)) {
+    const row = existing.find((candidate) => candidate.importKey === watch.key && !holder.has(candidate.id));
+    if (row) pair(watch, row, null);
   }
-  const near = dated
-    .filter((watch) => !pairs.has(watch))
+  for (const watch of watches.filter((candidate) => candidate.day !== null && open(candidate))) {
+    const row = existing.find((candidate) => !holder.has(candidate.id) && candidate.day === watch.day);
+    if (row) pair(watch, row, null);
+  }
+  const near = watches
+    .filter((watch): watch is SourceWatch & { day: string } => watch.day !== null && open(watch))
     .flatMap((watch) =>
       existing
-        .filter(free)
+        .filter((row) => row.day !== null && !holder.has(row.id) && !holds(row))
         .map((row) => ({ watch, row, distance: Math.abs(dayNumber(watch.day) - dayNumber(row.day!)) }))
         .filter((candidate) => candidate.distance <= PAIR_WINDOW_DAYS),
     )
     .sort((a, b) => a.distance - b.distance);
   for (const { watch, row } of near) {
-    if (!pairs.has(watch) && !used.has(row.id)) pair(watch, row);
+    if (open(watch) && !holder.has(row.id)) pair(watch, row, null);
+  }
+  const firsts = watches.filter((watch) => watch.day !== null && !watch.rewatch && open(watch)).sort((a, b) => a.day!.localeCompare(b.day!));
+  for (const watch of firsts) {
+    const free = existing.find((row) => row.day === null && !holder.has(row.id) && !holds(row));
+    if (free) {
+      pair(watch, free, null);
+      continue;
+    }
+    // A row an undated watch of this source holds: that watch's rating and note go to the latest row now.
+    const held = existing.find((row) => row.day === null && holder.get(row.id)?.day === null);
+    if (!held) continue;
+    const undated = holder.get(held.id)!;
+    const { seen } = pairs.get(undated)!;
+    pairs.delete(undated);
+    merged.set(undated, seen);
+    pair(watch, held, seen);
   }
 
   const updates = new Map<string, RowUpdate>();
-  const change = (row: ExistingRow, field: ChangedField, values: RowUpdate["set"]) => {
-    const update = updates.get(row.id) ?? { row, set: {}, fields: [] };
-    Object.assign(update.set, values);
-    if (!update.fields.includes(field)) update.fields.push(field);
+  const conflicts = new Map<SourceWatch, Conflict>();
+  const updateOf = (row: ExistingRow) => {
+    const update = updates.get(row.id) ?? { row, set: {}, fields: [], conflicts: [] };
     updates.set(row.id, update);
+    return update;
   };
-  for (const [watch, row] of pairs) {
-    if (watch.day !== null && watch.day !== row.day) change(row, "day", { day: watch.day });
-    if (watch.rating !== null && watch.rating !== row.rating) change(row, "rating", { rating: watch.rating });
-    if (watch.note !== null && watch.note !== row.note) change(row, "note", { note: watch.note });
-    if (watch.rewatch && !row.rewatch) change(row, "rewatch", { rewatch: true });
-    if (row.importKey !== watch.key) {
-      const update = updates.get(row.id) ?? { row, set: {}, fields: [] };
-      update.set.importKey = watch.key;
-      updates.set(row.id, update);
+  const current = (row: ExistingRow, field: ChangedField): FieldValue => updates.get(row.id)?.set[field] ?? row[field];
+  const change = (row: ExistingRow, field: ChangedField, value: FieldValue, conflict: boolean) => {
+    const update = updateOf(row);
+    Object.assign(update.set, { [field]: value });
+    if (!update.fields.includes(field)) update.fields.push(field);
+    if (conflict && !update.conflicts.includes(field)) update.conflicts.push(field);
+  };
+  const merge = (row: ExistingRow, watch: SourceWatch, field: ChangedField, theirs: FieldValue, seen: ImportSeen | null) => {
+    const ours = current(row, field);
+    if (theirs === null || theirs === false || ours === theirs) return;
+    // Unchanged at the source since last time: the value Claquette has now is the person's.
+    if (seen && seen[field] === comparable(field, theirs)) return;
+    if (ours === null || ours === false || (seen && seen[field] === comparable(field, ours))) {
+      change(row, field, theirs, false);
+      return;
     }
+    const conflict = conflicts.get(watch) ?? { key: watch.key, row, fields: [] };
+    conflict.fields.push({ field, ours, theirs });
+    conflicts.set(watch, conflict);
+    if (!watch.keep) change(row, field, theirs, true);
+  };
+
+  for (const [watch, { row, seen }] of pairs) {
+    for (const field of ["day", "rating", "note", "rewatch"] as const) merge(row, watch, field, watch[field], seen);
+    // The row carries the watch's key, unless it is another source's watch.
+    if (row.importKey !== watch.key && (row.importKey === null || sourceOfKey(row.importKey) === source)) updateOf(row).set.importKey = watch.key;
   }
 
-  const inserts: SourceWatch[] = dated.filter((watch) => !pairs.has(watch)).map((watch) => ({ ...watch }));
-  const dayOf = (row: ExistingRow) => updates.get(row.id)?.set.day ?? row.day;
-  for (const watch of watches.filter((candidate) => candidate.day === null && !pairs.has(candidate))) {
+  const originals = new Map<SourceWatch, SourceWatch>();
+  const insert = (watch: SourceWatch) => {
+    const copy = { ...watch };
+    delete copy.keep;
+    originals.set(copy, watch);
+    return copy;
+  };
+  const inserts = watches.filter((watch) => watch.day !== null && open(watch)).map(insert);
+  const linkWrites: LinkWrite[] = [];
+  const dayOf = (row: ExistingRow) => (current(row, "day") as string | null) ?? null;
+  for (const watch of watches.filter((candidate) => candidate.day === null && (open(candidate) || merged.has(candidate)))) {
+    const seen = merged.get(watch) ?? null;
     if (existing.length === 0 && inserts.length === 0) {
-      inserts.push({ ...watch });
+      // Its rows deleted: it stays away too (counted once per title, as one row the person deleted).
+      if (!merged.has(watch)) inserts.push(insert(watch));
+      else if (dismissed.length === 0) dismissed.push(watch.key);
       continue;
     }
     // The latest row once merged: an existing row (on its new day) or a new one.
-    const latestInsert = inserts.filter((insert) => insert.day !== null).sort((a, b) => b.day!.localeCompare(a.day!))[0];
+    const latestInsert = inserts.filter((candidate) => candidate.day !== null).sort((a, b) => b.day!.localeCompare(a.day!))[0];
     const latestRow = [...existing].sort((a, b) => (dayOf(b) ?? "").localeCompare(dayOf(a) ?? ""))[0];
-    const insertIsLater = latestInsert && (!latestRow || (dayOf(latestRow) ?? "") < latestInsert.day!);
-    if (insertIsLater) {
+    if (latestInsert && (!latestRow || (dayOf(latestRow) ?? "") < latestInsert.day!)) {
       latestInsert.rating ??= watch.rating;
       latestInsert.note ??= watch.note;
+      linkWrites.push({ key: watch.key, entryId: null, insertKey: latestInsert.key, merged: true, seen: seenOf(watch) });
       continue;
     }
     if (!latestRow) continue;
-    const own = [...pairs].find(([, row]) => row.id === latestRow.id)?.[0];
-    const rating = latestRow.rating;
-    if (watch.rating !== null && own?.rating == null && watch.rating !== (updates.get(latestRow.id)?.set.rating ?? rating)) {
-      change(latestRow, "rating", { rating: watch.rating });
-    }
-    if (watch.note !== null && own?.note == null && watch.note !== (updates.get(latestRow.id)?.set.note ?? latestRow.note)) {
-      change(latestRow, "note", { note: watch.note });
-    }
+    const own = holder.get(latestRow.id);
+    if (own?.rating == null) merge(latestRow, watch, "rating", watch.rating, seen);
+    if (own?.note == null) merge(latestRow, watch, "note", watch.note, seen);
+    linkWrites.push({ key: watch.key, entryId: latestRow.id, insertKey: null, merged: true, seen: seenOf(watch) });
   }
 
   // A new row is a rewatch when the site says so, or when the title has a row on an earlier day.
-  const days = [...existing.map(dayOf), ...inserts.map((insert) => insert.day)].filter((day): day is string => day !== null);
-  for (const insert of inserts) {
-    if (insert.day !== null && days.some((day) => day < insert.day!)) insert.rewatch = true;
+  const days = [...existing.map(dayOf), ...inserts.map((candidate) => candidate.day)].filter((day): day is string => day !== null);
+  for (const candidate of inserts) {
+    if (candidate.day !== null && days.some((day) => day < candidate.day!)) candidate.rewatch = true;
   }
-  return { inserts, updates: [...updates.values()] };
+  for (const [watch, { row }] of pairs) linkWrites.push({ key: watch.key, entryId: row.id, insertKey: null, merged: false, seen: seenOf(watch) });
+  for (const candidate of inserts) linkWrites.push({ key: candidate.key, entryId: null, insertKey: candidate.key, merged: false, seen: seenOf(originals.get(candidate)!) });
+  return { inserts, updates: [...updates.values()], conflicts: [...conflicts.values()], links: linkWrites, dismissed };
 }
 
 /** "2026-12-06" → "6.12.2026", for the preview of what changes. */
@@ -220,13 +349,24 @@ export const shortDay = (day: string | null) => (day ? `${Number(day.slice(8, 10
 /** "4,5" for a 1–10 rating shown as stars. */
 export const stars = (rating: number) => (rating / 2).toLocaleString("tr-TR");
 
-/** What a change does, as the preview says it: "puan 4 → 4,5 yıldız", "gün 12.11.2026 → 10.11.2026". */
+/** What a change does, as the preview says it: "puan 4 → 4,5 yıldız", "gün 12.11.2026 → 10.11.2026" (conflicts apart). */
 export function describeUpdate(update: RowUpdate): string[] {
-  return update.fields.map((field) => {
-    if (field === "day") return `gün ${shortDay(update.row.day)} → ${shortDay(update.set.day ?? null)}`;
-    if (field === "rating") return `puan ${update.row.rating ? stars(update.row.rating) : "yok"} → ${stars(update.set.rating!)} yıldız`;
-    if (field === "note") return update.row.note ? "not değişiyor" : "not ekleniyor";
-    return "“Yeniden” işareti ekleniyor";
+  return update.fields
+    .filter((field) => !update.conflicts.includes(field))
+    .map((field) => {
+      if (field === "day") return `gün ${shortDay(update.row.day)} → ${shortDay(update.set.day ?? null)}`;
+      if (field === "rating") return `puan ${update.row.rating ? stars(update.row.rating) : "yok"} → ${stars(update.set.rating!)} yıldız`;
+      if (field === "note") return update.row.note ? "not değişiyor" : "not ekleniyor";
+      return "“Yeniden” işareti ekleniyor";
+    });
+}
+
+/** A conflict as the preview says it: "gün: 3.3.2024 / 1.3.2024" (Claquette's first). */
+export function describeConflict(conflict: Conflict): string[] {
+  return conflict.fields.map(({ field, ours, theirs }) => {
+    if (field === "day") return `gün ${shortDay(ours as string)} / ${shortDay(theirs as string)}`;
+    if (field === "rating") return `puan ${stars(ours as number)} / ${stars(theirs as number)} yıldız`;
+    return "not farklı";
   });
 }
 

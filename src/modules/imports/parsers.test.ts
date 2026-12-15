@@ -79,15 +79,15 @@ describe("readGoodreads", () => {
     expect(bookTitle("Kürk Mantolu Madonna (Türkçe)")).toBe("Kürk Mantolu Madonna (Türkçe)");
   });
 
-  it("turns read books into watches (the last reading's day; a reread when read before) and shelves into lists", () => {
+  it("turns read books into watches (the last reading's day, keyed by its number; a reread when read before) and shelves into lists", () => {
     const file = readGoodreads(GOODREADS);
     expect(file.titles.map((title) => [title.key, title.title, title.year, title.isbns])).toEqual([
       ["book:5907", "The Hobbit", 1937, ["9780618260300", "0618260307"]],
       ["book:1", "Usta ile Margarita", 1967, []],
       ["book:2", "Dune", 1965, []],
     ]);
-    expect(file.titles[0].watches).toEqual([{ key: "goodreads:read:5907", day: "2024-08-01", rating: 10, rewatch: true, note: "Harika\nkitap" }]);
-    expect(file.titles[1].watches).toEqual([{ key: "goodreads:read:1", day: null, rating: null, rewatch: false, note: null }]);
+    expect(file.titles[0].watches).toEqual([{ key: "goodreads:read:5907:2", day: "2024-08-01", rating: 10, rewatch: true, note: "Harika\nkitap" }]);
+    expect(file.titles[1].watches).toEqual([{ key: "goodreads:read:1:1", day: null, rating: null, rewatch: false, note: null }]);
     expect(file.titles[2].watches).toEqual([]);
     expect(file.lists.map((list) => [list.key, list.title, list.items.map((item) => item.titleKey), list.suggested])).toEqual([
       ["goodreads:shelf:favorites", "favorites (Goodreads)", ["book:5907"], false],

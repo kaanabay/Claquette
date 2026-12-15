@@ -2,10 +2,11 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { imports } from "@/db/schema";
+import type { ImportSource } from "./domain";
 
 export type ImportRun = {
   id: string;
-  source: "letterboxd" | "goodreads";
+  source: ImportSource;
   status: "running" | "done" | "undone";
   added: number;
   updated: number;

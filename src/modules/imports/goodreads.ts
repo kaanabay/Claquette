@@ -42,8 +42,9 @@ export function readGoodreads(text: string): ImportFile {
     const title: ImportTitle = { key, mediaType: "book", title: bookTitle(name), year, creators, isbns, watches: [] };
     if (exclusive === "read") {
       const day = readDay(row.get("Date Read"));
+      // Keyed by the reading's number: a reread (Read Count up, a new Date Read) is a new row; the old one stays.
       title.watches.push({
-        key: `goodreads:read:${id}`,
+        key: `goodreads:read:${id}:${Math.max(1, Number(row.get("Read Count")) || 1)}`,
         day,
         rating: goodreadsRating(row.get("My Rating")),
         // The day is the last reading's: with more readings before it, it is a reread.

@@ -152,13 +152,16 @@ export default function AboutPage() {
             çıkış yapınca adres silinir.
           </li>
           <li>
-            <span className="text-foreground">İçe aktarma:</span> Letterboxd ya da Goodreads&apos;ten indirdiğin dosya tarayıcında
+            <span className="text-foreground">İçe aktarma:</span> Letterboxd, Goodreads ya da Trakt&apos;tan indirdiğin dosya tarayıcında
             açılır; dosyanın kendisi sunucuya yüklenmez. Sunucuya yalnız günlüğüne ve listelerine yazılacaklar gider: başlıklar,
-            yıllar, yazarlar, ISBN&apos;ler, günler, puanlar, “Yeniden” işaretleri, incelemeler, listelerin adları ve notları. Başlıkları bulmak için
-            film adı ve yılı TMDB&apos;ye, kitap adı, yazarı ve ISBN&apos;i Google Books&apos;a ve Open Library&apos;ye bu uygulamanın sunucusu
-            üzerinden gider. Hangi başlığın ne çıktığı hesabında saklanır; aynı dosyayı yeniden yüklersen bu servislere yeniden
-            sorulmaz. Dosyadaki profil bilgileri (ör. e-posta) ve Goodreads&apos;teki özel notların okunmaz. Her aktarımı İçe aktar
-            sayfasından geri alabilirsin. Letterboxd ve Goodreads sahiplerinin ticari markalarıdır.
+            yıllar, yazarlar, ISBN&apos;ler, TMDB numaraları, günler, puanlar, “Yeniden” işaretleri, incelemeler, listelerin adları ve notları.
+            Başlıkları bulmak için film adı ve yılı (Trakt&apos;ta filmin ya da dizinin TMDB numarası) TMDB&apos;ye, kitap adı, yazarı ve
+            ISBN&apos;i Google Books&apos;a ve Open Library&apos;ye bu uygulamanın sunucusu üzerinden gider; bir sezonun kaç bölümü olduğu da
+            TMDB&apos;ye sorulur. Hangi başlığın ne çıktığı hesabında saklanır; aynı dosyayı yeniden yüklersen bu servislere yeniden sorulmaz.
+            Sonraki bir dosyada yalnız yeni ve değişenleri getirmek için her kaydın hangi satıra gittiği ve sitede en son ne olduğu da saklanır
+            (incelemenin kendisi değil, ondan üretilen kısa bir parmak izi). Dosyadaki profil bilgileri (ör. e-posta), Goodreads&apos;teki özel
+            notların, Trakt&apos;taki notların, yorumların ve takip ettiklerin okunmaz. Her aktarımı İçe aktar sayfasından geri alabilirsin.
+            Letterboxd, Goodreads ve Trakt sahiplerinin ticari markalarıdır.
           </li>
           <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle
