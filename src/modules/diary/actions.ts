@@ -7,6 +7,7 @@ import { daySchema, formValues } from "@/lib/forms";
 import { toDayValue } from "@/lib/short-date";
 import { requireUser } from "@/modules/auth/session";
 import { readMediaToAdd } from "@/modules/media/input";
+import { leftListsNotice } from "@/modules/lists/finishes";
 import { deletedNotice, DIARY_NOTE_MAX, diarySnapshotSchema, loggedNotice, type DiarySnapshot } from "./domain";
 import { addDiaryEntries, deleteDiaryEntry, restoreDiaryEntries, updateDiaryEntry } from "./service";
 
@@ -39,14 +40,16 @@ export async function addDiaryEntriesAction(_prev: ActionState, formData: FormDa
   if (!parsed.success || !media.ok) return validationErrors([parsed.error, media.ok ? undefined : media.error]);
   if (media.items.length === 0) return { error: "Günlüğe eklemek için en az bir öge seç." };
   const { day, rating, rewatch, note } = parsed.data;
-  let result: BatchResult;
+  let result: BatchResult & { removed: { listTitle: string }[] };
   try {
     result = await addDiaryEntries(user.id, media.items, { day: day || toDayValue(new Date()), rating, rewatch, note, isPrivate: parsed.data.private });
   } catch (error) {
     return toActionState(error);
   }
   refresh();
-  return batchState(result, (count) => loggedNotice(count, media.items.find((item) => result.added.includes(item.key))?.label));
+  const left = leftListsNotice(result.removed.map((removal) => removal.listTitle));
+  const state = batchState(result, (count) => loggedNotice(count, media.items.find((item) => result.added.includes(item.key))?.label));
+  return left && state?.success ? { ...state, success: `${state.success} ${left}` } : state;
 }
 
 const updateSchema = z.object({

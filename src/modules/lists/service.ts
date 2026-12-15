@@ -1,7 +1,7 @@
 import "server-only";
-import { and, count, eq, isNull, max, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { db, type Executor, type Transaction } from "@/db";
-import { diaryEntries, listItems, listLayoutChoices, lists, mediaItems, users } from "@/db/schema";
+import { diaryEntries, entries, entryProgress, listItems, listLayoutChoices, lists, mediaItems, users } from "@/db/schema";
 import { AppError, type BatchResult } from "@/lib/action-state";
 import { isUuid } from "@/lib/utils";
 import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
@@ -12,6 +12,7 @@ import { isSameItemSet, MAX_LIST_ITEMS, orderLists, type ListLayout, type ListsO
 import { isRewatch, type DiarySnapshot } from "@/modules/diary/domain";
 import { entriesFor, restoreDiaryEntries, snapshotOf } from "@/modules/diary/service";
 import { rememberedChoice } from "./finishes";
+import { removedItemOf, removeWatchedFromLists } from "./watched";
 import { listSeenBy } from "./queries";
 
 export type ListFields = { title: string; description: string | null; visibility: ListVisibility; isRanked: boolean };
@@ -64,6 +65,53 @@ export async function updateList(userId: string, listId: string, fields: Partial
  * How the list's items look. The owner's pick is what everyone sees first (not a change to the list:
  * "Son değişen" stays). A visitor keeps their own pick; picking the owner's again follows the owner.
  */
+/**
+ * "Günlüğüne eklenen bu listeden çıksın" on or off. Turning it on asks first when the list holds items the
+ * owner finished already (`existing: "ask"` hands back how many and changes nothing): they go now
+ * ("remove", handed back for "Geri al") or stay ("keep"). From then on new watches take items off
+ * (`lists/watched.ts`).
+ */
+export async function setRemoveWatched(
+  userId: string,
+  listId: string,
+  on: boolean,
+  existing: "ask" | "remove" | "keep",
+): Promise<{ count: number } | { removed: RemovedListItem[] }> {
+  await requireOwnList(userId, listId);
+  if (!on) {
+    await db.update(lists).set({ removeWatched: false }).where(eq(lists.id, listId));
+    return { removed: [] };
+  }
+  return db.transaction(async (tx) => {
+    await lockOwnList(tx, userId, listId);
+    const finished = existing === "keep" ? [] : await finishedItems(tx, userId, listId);
+    if (existing === "ask" && finished.length > 0) return { count: finished.length };
+    await tx.update(lists).set({ removeWatched: true }).where(eq(lists.id, listId));
+    if (finished.length === 0) return { removed: [] };
+    await tx.delete(listItems).where(inArray(listItems.id, finished.map((item) => item.id)));
+    await touch(tx, listId);
+    return { removed: finished };
+  });
+}
+
+/** The list's items the owner finished: a row in their diary, or done in a shared list. */
+async function finishedItems(executor: Executor, userId: string, listId: string): Promise<RemovedListItem[]> {
+  const items = await executor.select().from(listItems).where(eq(listItems.listId, listId));
+  if (items.length === 0) return [];
+  const ids = [...new Set(items.map((item) => item.mediaItemId))];
+  const logged = await executor
+    .selectDistinct({ mediaItemId: diaryEntries.mediaItemId })
+    .from(diaryEntries)
+    .where(and(eq(diaryEntries.userId, userId), inArray(diaryEntries.mediaItemId, ids)));
+  const shared = await executor
+    .selectDistinct({ mediaItemId: entries.mediaItemId })
+    .from(entryProgress)
+    .innerJoin(entries, eq(entries.id, entryProgress.entryId))
+    .where(and(eq(entryProgress.userId, userId), eq(entryProgress.status, "completed"), inArray(entries.mediaItemId, ids)));
+  const done = new Set([...logged, ...shared].map((row) => row.mediaItemId));
+  return items.filter((item) => done.has(item.mediaItemId));
+}
+
 export async function setListLayout(userId: string, listId: string, layout: ListLayout): Promise<void> {
   const list = await listSeenBy(userId, listId);
   if (!list) throw notFound();
@@ -205,6 +253,23 @@ export async function removeListItem(userId: string, itemId: string): Promise<{ 
  * Puts a removed item back with its note, position and date. The data comes back from the
  * browser, which is fine: it only ever touches the owner's own list, with values they could set.
  */
+/**
+ * Puts back items a watch took off by themselves (`remove_watched`), each on its own: one whose list is gone,
+ * full or holding it again is left out.
+ */
+export async function restoreListItems(userId: string, items: readonly RemovedListItem[]): Promise<number> {
+  let restored = 0;
+  for (const item of items) {
+    try {
+      await restoreListItem(userId, item);
+      restored += 1;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+    }
+  }
+  return restored;
+}
+
 export async function restoreListItem(userId: string, item: RemovedListItem): Promise<void> {
   await db.transaction(async (tx) => {
     await lockOwnList(tx, userId, item.listId);
@@ -231,6 +296,8 @@ export type FinishUndo = {
   changed: { id: string; watchedOn: string | null } | null;
   deleted: DiarySnapshot[];
   removed: RemovedListItem | null;
+  /** Items the mark took off the person's other lists that ask for it (`lists.remove_watched`). */
+  alsoRemoved: RemovedListItem[];
   list: { id: string; removeWhenFinished: boolean | null } | null;
 };
 
@@ -239,16 +306,19 @@ export type FinishUndo = {
  * diary row (`diary_entries`) marked on this list. Marking it again changes the day of the latest row,
  * unless `again` asks for another one (a rewatch). With `remove` the item also leaves the list and the
  * mark stays. With `remember` the list keeps that choice for the next time; without it the list forgets any.
+ * A list that takes what its owner finishes off by itself (`remove_watched`) does so whatever was chosen,
+ * and so do their other such lists holding the item (`alsoLeft` names them).
  */
 export async function finishListItem(
   userId: string,
   itemId: string,
   choice: { day: string; again: boolean; remove: boolean; remember: boolean },
-): Promise<{ title: string; mediaType: string; undo: FinishUndo }> {
+): Promise<{ title: string; mediaType: string; removed: boolean; alsoLeft: string[]; undo: FinishUndo }> {
   const owned = await requireOwnItem(userId, itemId);
+  let alsoLeft: string[] = [];
   const undo = await db.transaction(async (tx) => {
     const [list] = await tx
-      .select({ ownerId: lists.ownerId, removeWhenFinished: lists.removeWhenFinished })
+      .select({ ownerId: lists.ownerId, removeWhenFinished: lists.removeWhenFinished, removeWatched: lists.removeWatched })
       .from(lists)
       .where(eq(lists.id, owned.listId))
       .for("update");
@@ -278,19 +348,24 @@ export async function finishListItem(
       created = row.id;
     }
 
-    const remembered = rememberedChoice(choice.remove, choice.remember);
+    // Such a list doesn't ask, so there is no choice to remember either.
+    const remove = choice.remove || list.removeWatched;
+    const remembered = list.removeWatched ? list.removeWhenFinished : rememberedChoice(choice.remove, choice.remember);
     const changedList = remembered !== list.removeWhenFinished;
     if (changedList) await tx.update(lists).set({ removeWhenFinished: remembered }).where(eq(lists.id, item.listId));
-    if (choice.remove) {
+    if (remove) {
       await tx.delete(listItems).where(eq(listItems.id, item.id));
       await touch(tx, item.listId);
     }
+    const others = await removeWatchedFromLists(tx, userId, [{ mediaItemId: item.mediaItemId, day: choice.day }], { exceptListId: item.listId });
+    alsoLeft = others.map((removal) => removal.listTitle);
     return {
       mediaItemId: item.mediaItemId,
       created,
       changed,
       deleted: [],
-      removed: choice.remove ? item : null,
+      removed: remove ? item : null,
+      alsoRemoved: others.map(removedItemOf),
       list: changedList ? { id: item.listId, removeWhenFinished: list.removeWhenFinished } : null,
     };
   });
@@ -298,7 +373,7 @@ export async function finishListItem(
     .select({ ...titleColumns, mediaType: mediaItems.mediaType })
     .from(mediaItems)
     .where(eq(mediaItems.id, undo.mediaItemId));
-  return { title: media ? formatTitle(media) : "Öge", mediaType: media?.mediaType ?? "other", undo };
+  return { title: media ? formatTitle(media) : "Öge", mediaType: media?.mediaType ?? "other", removed: undo.removed !== null, alsoLeft, undo };
 }
 
 /**
@@ -316,7 +391,7 @@ export async function unfinish(userId: string, mediaItemId: string): Promise<{ t
   return {
     title: media ? formatTitle(media) : "Öge",
     count: deleted.length,
-    undo: { mediaItemId, created: null, changed: null, deleted: deleted.map(snapshotOf), removed: null, list: null },
+    undo: { mediaItemId, created: null, changed: null, deleted: deleted.map(snapshotOf), removed: null, alsoRemoved: [], list: null },
   };
 }
 
@@ -327,6 +402,7 @@ export async function unfinish(userId: string, mediaItemId: string): Promise<{ t
  */
 export async function undoFinish(userId: string, undo: FinishUndo): Promise<void> {
   if (undo.removed) await restoreListItem(userId, undo.removed);
+  await restoreListItems(userId, undo.alsoRemoved);
   if (undo.list) {
     await requireOwnList(userId, undo.list.id);
     await db.update(lists).set({ removeWhenFinished: undo.list.removeWhenFinished }).where(eq(lists.id, undo.list.id));

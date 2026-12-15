@@ -4,7 +4,7 @@ import { db, type Executor, type Transaction } from "@/db";
 import { challenges, entries, entryProgress, entryVotes, mediaItems, notes, rounds, users, workflowStates } from "@/db/schema";
 import { qualified } from "@/db/sql";
 import { AppError, type BatchResult } from "@/lib/action-state";
-import { fromDayValue } from "@/lib/short-date";
+import { fromDayValue, toDayValue } from "@/lib/short-date";
 import { isUuid } from "@/lib/utils";
 import { logActivity } from "@/modules/activity/service";
 import { requireChallengeAccess } from "@/modules/challenges/context";
@@ -27,6 +27,8 @@ import { checkTarget, findCurrentRound, findRound, type RoundRef } from "@/modul
 import { resolveMediaItem, type MediaInput, type ResolvedMedia } from "@/modules/media/service";
 import { titleColumns } from "@/modules/media/columns";
 import { formatTitle } from "@/modules/media/titles";
+import { removedItemOf, removeWatchedFromLists } from "@/modules/lists/watched";
+import type { RemovedListItem } from "@/modules/lists/service";
 import { canChangeState, firstStateIn, initialState, type StateCategory } from "@/modules/workflows/domain";
 import { getChallengeStates } from "@/modules/workflows/queries";
 import { canDeleteEntry, finishOnDay } from "./domain";
@@ -49,6 +51,7 @@ async function loadEntryContext(entryId: string, userId: string) {
     .select({
       id: entries.id,
       challengeId: entries.challengeId,
+      mediaItemId: entries.mediaItemId,
       roundId: entries.roundId,
       stateId: entries.stateId,
       suggestedBy: entries.suggestedBy,
@@ -550,6 +553,9 @@ export type ProgressResult = {
   previous: ProgressStatus | null;
   /** The change took a pool candidate out of the pool, to "Tur dışı". */
   leftPool: boolean;
+  /** Finishing took the item off the person's lists that ask for it (`lists.remove_watched`), named in `leftLists`. */
+  removed: RemovedListItem[];
+  leftLists: string[];
 };
 
 /**
@@ -585,6 +591,11 @@ export async function updateProgress(
     .insert(entryProgress)
     .values({ entryId: entry.id, userId, ...values })
     .onConflictDoUpdate({ target: [entryProgress.entryId, entryProgress.userId], set: values });
+  // Finished here, it leaves the person's lists that take what they finish off by themselves.
+  const gone = justCompleted
+    ? await removeWatchedFromLists(db, userId, [{ mediaItemId: entry.mediaItemId, day: toDayValue(values.completedAt ?? now) }])
+    : [];
+  const left = { removed: gone.map(removedItemOf), leftLists: gone.map((removal) => removal.listTitle) };
 
   const statusChanged = patch.status !== undefined && patch.status !== (existing?.status ?? "planned");
   const ratingChanged = patch.rating !== undefined && patch.rating !== (existing?.rating ?? null);
@@ -600,7 +611,7 @@ export async function updateProgress(
   }
 
   const previous = existing?.status ?? null;
-  if (!statusChanged) return { previous, leftPool: false };
+  if (!statusChanged) return { previous, leftPool: false, ...left };
 
   // The entry is done once everyone it is meant for has finished it, and open again when one of
   // them takes their "finished" back (a planning list's suggestion waits for a round first). A pool
@@ -629,13 +640,13 @@ export async function updateProgress(
       await tx.update(entries).set({ stateId: pending.id, stateChangedAt: now }).where(eq(entries.id, entry.id));
       await logActivity(tx, { ...base, actorId: userId, type: "entry.back_from_off_round", data: { title: entry.title, to: "pool" } });
     });
-    return { previous, leftPool: false };
+    return { previous, leftPool: false, ...left };
   }
-  if (!target) return { previous, leftPool: false };
+  if (!target) return { previous, leftPool: false, ...left };
 
   const next =
     target === "done" ? firstStateIn(states, "done") : target === "dropped" ? firstStateIn(states, "dropped") : initialState(states, "active");
-  if (!next || next.id === entry.stateId) return { previous, leftPool: false };
+  if (!next || next.id === entry.stateId) return { previous, leftPool: false, ...left };
   const leftPool = place === "waiting" && next.category === "active";
   await db.transaction(async (tx) => {
     await tx.update(entries).set({ stateId: next.id, stateChangedAt: now }).where(eq(entries.id, entry.id));
@@ -660,7 +671,7 @@ export async function updateProgress(
           },
     );
   });
-  return { previous, leftPool };
+  return { previous, leftPool, ...left };
 }
 
 /** Where an item was before it was taken out of the rounds, for "Geri al". */

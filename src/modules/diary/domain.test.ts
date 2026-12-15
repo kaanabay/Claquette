@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupByMonth, isRewatch, loggedNotice, monthLabel, pairSharedFinishes } from "./domain";
+import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupByMonth, isRewatch, loggedNotice, monthLabel, pairSharedFinishes, watchedSince } from "./domain";
 
 describe("entryIsVisible", () => {
   it("shows the owner everything", () => {
@@ -123,5 +123,20 @@ describe("pairSharedFinishes", () => {
 
   it("lets one row stand for the same item finished in two shared lists", () => {
     expect(paired([row("d1", "x", "2026-11-15")], [finish("a", "x", "2026-11-15"), finish("b", "x", "2026-11-16")])).toEqual({ a: "d1", b: "d1" });
+  });
+});
+
+describe("watchedSince", () => {
+  // Added late on 3 January, Turkish time.
+  const added = new Date("2026-01-03T22:30:00+03:00");
+  it("counts a watch on or after the day the item took its place, in Turkey's days", () => {
+    expect(watchedSince("2026-01-03", added)).toBe(true);
+    expect(watchedSince("2026-02-01", added)).toBe(true);
+    expect(watchedSince("2026-01-04", new Date("2026-01-03T22:30:00Z"))).toBe(true); // 01:30 on the 4th in Turkey
+    expect(watchedSince("2026-01-03", new Date("2026-01-03T22:30:00Z"))).toBe(false);
+  });
+  it("never counts an older watch, or one without a day", () => {
+    expect(watchedSince("2026-01-02", added)).toBe(false);
+    expect(watchedSince(null, added)).toBe(false);
   });
 });

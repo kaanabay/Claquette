@@ -1,6 +1,7 @@
 // The diary ("Günlük") as pure rules: who sees a row, how rows group by month, what the notices say.
 // See diary_entries in the schema for what a row is.
 import { z } from "zod";
+import { toDayValue } from "@/lib/short-date";
 import { canViewList, type ListVisibility, type Viewer } from "@/modules/lists/domain";
 
 /**
@@ -60,6 +61,13 @@ export function compareDays(a: string | null, b: string | null): number {
 
 /** A diary row and a finish of the same item at most this many days apart are one watch, logged in two places. */
 export const SAME_WATCH_DAYS = 7;
+
+/**
+ * Whether a watch on `day` came after an item took its place (on a list, in a shared list) at `since`:
+ * only such a watch takes it off a list or finishes it there. One on that same day counts; one without a
+ * day never does (when it happened is unknown), nor does an older one (an import's history, say).
+ */
+export const watchedSince = (day: string | null, since: Date): boolean => day !== null && day >= toDayValue(since);
 
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 

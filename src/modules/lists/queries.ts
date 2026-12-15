@@ -165,6 +165,7 @@ async function loadList(listId: string) {
       layout: lists.layout,
       archivedAt: lists.archivedAt,
       removeWhenFinished: lists.removeWhenFinished,
+      removeWatched: lists.removeWatched,
       updatedAt: lists.updatedAt,
     })
     .from(lists)

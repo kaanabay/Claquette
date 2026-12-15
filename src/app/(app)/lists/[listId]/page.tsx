@@ -15,6 +15,7 @@ import { AddListItemForm } from "@/modules/lists/components/add-list-item-form";
 import { VisibilityBadge } from "@/modules/lists/components/list-card";
 import { LayoutToggle } from "@/modules/lists/components/layout-toggle";
 import { ArchiveListButton, DeleteListButton, ListSettingsForm } from "@/modules/lists/components/list-forms";
+import { RemoveWatchedSetting } from "@/modules/lists/components/remove-watched";
 import { ListItemsEditor } from "@/modules/lists/components/list-items-editor";
 import { ListView } from "@/modules/lists/components/list-view";
 import { RandomPick, type LocalCandidate } from "@/modules/lists/components/random-pick";
@@ -168,6 +169,7 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
                 listId={list.id}
                 values={{ title: list.title, description: list.description, visibility: list.visibility, isRanked: list.isRanked }}
               />
+              <RemoveWatchedSetting listId={list.id} on={list.removeWatched} />
               <DeleteListButton listId={list.id} title={list.title} />
             </div>
           </details>
@@ -219,7 +221,7 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
                     layout={layout}
                     items={items}
                     shareTargets={data.shareTargets}
-                    removeWhenFinished={list.removeWhenFinished}
+                    finishing={{ remembered: list.removeWhenFinished, automatic: list.removeWatched }}
                   />
                 </>
               ) : (

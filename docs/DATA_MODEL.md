@@ -177,8 +177,10 @@ erDiagram
     int position "Listelerim'de elle sıra; boş = sonradan açıldı"
     timestamptz archived_at "boş = arşivde değil"
     bool remove_when_finished "İzledim'de hatırlanan seçim; boş = yok"
+    bool remove_watched "bitirilen kendiliğinden çıkar"
     uuid import_id FK "açan aktarım; boş = kişi açtı"
     text import_key "kaynaktaki listenin anahtarı; sahibiyle tekil"
+    uuid_array imported_items "aktarımların koyduğu ögeler"
   }
   diary_entries {
     uuid id PK
@@ -237,12 +239,22 @@ erDiagram
   imports {
     uuid id PK
     text user_id FK
-    enum source "letterboxd, goodreads"
+    enum source "letterboxd, goodreads, trakt"
     enum status "running, done, undone"
     int added
     int updated
     int list_items
     jsonb changes "değiştirdiği satırların önceki hâli"
+    jsonb link_changes "değiştirdiği bağların önceki hâli"
+    jsonb effects "listelerden çıkardığı ögeler"
+  }
+  import_links {
+    text user_id PK
+    text key PK "kaynaktaki izlemenin anahtarı"
+    uuid entry_id "gittiği günlük satırı; FK değil"
+    bool merged "puanı ve notu başka satıra gitti"
+    jsonb seen "kaynağın son söylediği"
+    uuid import_id FK
   }
   import_matches {
     text user_id PK
@@ -299,15 +311,17 @@ erDiagram
 - **activities:** sadece ekleme yapılan günlük. Grup akışını ve ögenin geçmişini besliyor. `data` alanı o anki başlık, durum ve tur adlarının kopyasını tutuyor; bir şey sonradan yeniden adlandırılsa da eski kayıtlar doğru okunuyor.
 
 ### Kişisel listeler
-- **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `contacts` sahibiyle aynı grupta olanlar giriş yaparak, `public` linki olan herkes), `is_ranked` (numaralı gösterim), `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer) ve `layout` (görünüm: ayrıntılı satırlar, kompakt satırlar ya da afişler; sahibi seçer, açan herkes önce bunu görür). `position` listenin Listelerim'deki elle sırası; boşsa liste sıra son kaydedildikten sonra açılmıştır ve başa gelir. `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). Kullanıcı silinirse listeleri de silinir.
+- **lists:** bir kullanıcının listesi: ad, açıklama, görünürlük (`private` yalnızca sahibi, `contacts` sahibiyle aynı grupta olanlar giriş yaparak, `public` linki olan herkes), `is_ranked` (numaralı gösterim), `sort` (listenin gösterildiği sıra: elle, tarihe, başlığa ya da yıla göre; sahibi seçer) ve `layout` (görünüm: ayrıntılı satırlar, kompakt satırlar ya da afişler; sahibi seçer, açan herkes önce bunu görür). `position` listenin Listelerim'deki elle sırası; boşsa liste sıra son kaydedildikten sonra açılmıştır ve başa gelir. `archived_at` doluysa liste sahibinin arşivindedir: Listelerim'in altında kapalı durur, başka hiçbir şeyi değişmez. `remove_when_finished` sahibin "İzledim" penceresinde hatırlattığı seçimdir (ögeyi çıkar ya da bırak; boşsa hatırlanmıyor). `remove_watched` açıksa ("Günlüğüne eklenen bu listeden çıksın") sahibin bitirdiği öge listeden kendiliğinden çıkar: günlüğe yeni bir satır ya da ortak listede bitirme, öge listeye girdiği gün ya da sonrasındaysa; arşivdeki liste ögelerini tutar. Kullanıcı silinirse listeleri de silinir.
 - **list_layout_choices:** giriş yapmış bir ziyaretçinin başkasının listesi için seçtiği görünüm. Yalnız sahibininkinden farklıysa satır vardır; sahibinkini yeniden seçen ziyaretçinin satırı silinir, sahibini izler.
 - **list_items:** listedeki ögeler. Aynı katalog ögesi bir listede bir kez bulunur; `position` elle belirlenen sıra (sürükle-bırak bütün sırayı tek sorguyla yeniden yazar), `note` ögeye düşülen kısa not, `added_at` ögenin günü (sahibi değiştirebilir; "İzlediklerim" gibi listelerde izleme günü). Katalog ortak olduğu için kişisel listedeki bir öge ortak listeye aynı satırla önerilebilir.
 - **diary_entries:** kişinin günlüğü: her satır bir izleme (aynı öge iki kez izlenirse iki satır). `watched_on` izlediği gün (boşsa tarihsiz: bitirildiği bilinir, günü bilinmez; yalnız içe aktarma yazar), `rating` 1–10 puan, `rewatch` yeniden izleme, `note` serbest not. Kişisel listede "İzledim" bir satır yazar ve `list_id`'ye o listeyi koyar; günlük sayfasından eklenen satırın listesi yoktur. İşaret listeye değil kişiye ait: öge listeden çıksa da kalır, liste silinirse `list_id` boşalır. Başkaları bir satırı, listesi varsa liste şu an onlara açıkken (herkese açık ya da "Kişilerim"), listesi yoksa `is_private` boşken görür. Ortak listelerdeki ilerleme `entry_progress`'te kalır; günlük ve profil ikisini birlikte gösterir. İçe aktarmanın yazdığı satır `import_id` ve `import_key` taşır (aşağıda).
 - **media_finishes (eski):** günlükten önce "İzledim" işaretleri (kişi ve öge başına bir satır). 0012 migration'ı satırlarını `diary_entries`'e kopyaladı (görünürlük aynı kalır: listesi silinmiş olan gizli); artık okunmuyor ve yazılmıyor, sonra kaldırılacak.
 
 ### İçe aktarma
-- **imports:** bir Letterboxd ya da Goodreads aktarımı: kimin, hangi kaynaktan, durumu (`running` yazılıyor ya da yarıda kaldı, `done`, `undone` geri alındı) ve kaç satır eklediği, değiştirdiği, listelere kaç öge koyduğu. `changes` aktarımın değiştirdiği günlük satırlarının önceki hâli (gün, puan, not, "Yeniden" ve önceki aktarım bilgisi): "Geri al" bunları geri yazar, aktarımın eklediği satırları ve açtığı listeleri siler. Kullanıcı silinirse aktarımları da silinir; aktarım silinirse satırlarındaki `import_id` boşalır.
+- **imports:** bir Letterboxd, Goodreads ya da Trakt aktarımı: kimin, hangi kaynaktan, durumu (`running` yazılıyor ya da yarıda kaldı, `done`, `undone` geri alındı) ve kaç satır eklediği, değiştirdiği, listelere kaç öge koyduğu. `changes` aktarımın değiştirdiği günlük satırlarının önceki hâli (gün, puan, not, "Yeniden" ve önceki aktarım bilgisi), `link_changes` değiştirdiği bağların önceki hâli, `effects` yeni satırlarının kişinin listelerinden çıkardığı ögeler (`remove_watched`): "Geri al" bunları geri yazar, ögeleri listelerine geri koyar, aktarımın eklediği satırları ve açtığı listeleri siler. Kullanıcı silinirse aktarımları da silinir; aktarım silinirse satırlarındaki `import_id` boşalır.
+- **import_links:** kaynaktaki her izlemenin (`key`, ör. `trakt:history:<kimlik>`) gittiği günlük satırı. `entry_id` bilerek yabancı anahtar değil: satır yoksa kişi onu silmiştir ve izleme bir daha getirilmez. `merged` tarihsiz bir izlemenin puanı ve notu başka satıra gitti demek. `seen` kaynağın geçen sefer söylediği (gün, puan, "Yeniden", notun parmak izi): sonraki dosya yalnız kaynakta değişeni getirir, Claquette'te değişeni ezmez.
 - **import_matches:** kişinin dosyasındaki her başlığın neye çıktığı (anahtar dosyadaki başlık: Letterboxd'da ad ve yıl, Goodreads'te kitap kimliği). Aynı dosya yeniden yüklenince kaynaklara sorulmaz; yalnız `missing` bir günden eskiyse yeniden aranır. `by_person` kişinin kendi seçimi ya da "Atla"sı: otomatik arama onu ezmez.
+- **lists üstündeki `imported_items`:** aktarımların listeye koyduğu (ya da orada bulduğu) ögeler: sahibin sonradan çıkardığı öge sonraki dosyayla geri konmaz.
 - **diary_entries / lists üstündeki `import_key`:** kaynaktaki izlemenin ya da listenin kalıcı anahtarı (ör. `letterboxd:diary:<adres>`, `goodreads:read:<kimlik>`), kişi başına kısmi tekil index'le. Aynı dosyayı yeniden yüklemek satırı ya da listeyi çoğaltmaz, yarıda kalan aktarım kaldığı yerden sürer. Kişinin kendi yazdığı satırda boştur.
 
 ### Pano

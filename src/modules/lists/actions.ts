@@ -11,7 +11,7 @@ import { readMediaToAdd } from "@/modules/media/input";
 import { isSortKey, type SortKey } from "@/modules/media/sort";
 import { diarySnapshotSchema } from "@/modules/diary/domain";
 import { isListLayout, LIST_VISIBILITIES, LISTS_ORDERS, MAX_LIST_ITEMS } from "./domain";
-import { finishedNotice } from "./finishes";
+import { finishedNotice, leftListsNotice } from "./finishes";
 import {
   addListItem,
   addListItems,
@@ -25,9 +25,11 @@ import {
   reorderListItems,
   reorderLists,
   restoreListItem,
+  restoreListItems,
   setListArchived,
   setListLayout,
   setListsOrder,
+  setRemoveWatched,
   undoFinish,
   undoNewList,
   unfinish,
@@ -257,6 +259,37 @@ export async function restoreListItemAction(item: RemovedListItem): Promise<Acti
   return undefined;
 }
 
+/** "Geri al" after a watch took items off lists by themselves; one that can't come back is left out. */
+export async function restoreListItemsAction(items: RemovedListItem[]): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = z.array(removedItemSchema).max(MAX_LIST_ITEMS).safeParse(items);
+  if (!parsed.success) return { error: "Ögeler geri alınamadı." };
+  const restored = await restoreListItems(user.id, parsed.data);
+  refresh();
+  return restored < parsed.data.length ? { error: `${parsed.data.length - restored} öge geri konamadı.` } : undefined;
+}
+
+/**
+ * "Günlüğüne eklenen bu listeden çıksın". Turning it on first asks (`existing: "ask"`) and hands back how
+ * many finished items the list holds, if any; then "remove" or "keep" decides what happens to them.
+ */
+export async function setRemoveWatchedAction(
+  listId: string,
+  on: boolean,
+  existing: "ask" | "remove" | "keep",
+): Promise<{ error: string } | { count: number } | { removed: RemovedListItem[] }> {
+  const user = await requireUser();
+  const parsed = z.object({ listId: z.uuid(), on: z.boolean(), existing: z.enum(["ask", "remove", "keep"]) }).safeParse({ listId, on, existing });
+  if (!parsed.success) return { error: "Liste bulunamadı." };
+  try {
+    const result = await setRemoveWatched(user.id, parsed.data.listId, parsed.data.on, parsed.data.existing);
+    if ("removed" in result) refresh();
+    return result;
+  } catch (error) {
+    return { error: toActionState(error)?.error ?? "Kaydedilemedi." };
+  }
+}
+
 const finishChoiceSchema = z.object({ itemId: z.uuid(), day: daySchema, again: z.boolean(), remove: z.boolean(), remember: z.boolean() });
 
 /** Called directly from the "İzledim" dialog; hands back the notice and what its "Geri al" needs. */
@@ -274,7 +307,8 @@ export async function finishListItemAction(input: {
   try {
     const result = await finishListItem(user.id, itemId, { day, again, remove, remember });
     refresh();
-    return { notice: finishedNotice(result.title, result.mediaType, remove), undo: result.undo };
+    const notice = [finishedNotice(result.title, result.mediaType, result.removed), leftListsNotice(result.alsoLeft, true)].filter(Boolean).join(" ");
+    return { notice, undo: result.undo };
   } catch (error) {
     return { error: toActionState(error)?.error ?? "İşaretlenemedi." };
   }
@@ -299,6 +333,7 @@ const finishUndoSchema = z.object({
   changed: z.object({ id: z.uuid(), watchedOn: z.iso.date().nullable() }).nullable(),
   deleted: z.array(diarySnapshotSchema).max(500),
   removed: removedItemSchema.nullable(),
+  alsoRemoved: z.array(removedItemSchema).max(MAX_LIST_ITEMS),
   list: z.object({ id: z.uuid(), removeWhenFinished: z.boolean().nullable() }).nullable(),
 });
 

@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/utils";
 import { titleColumns } from "@/modules/media/columns";
 import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
 import { formatTitle } from "@/modules/media/titles";
+import { removeWatchedFromLists, type ListRemoval } from "@/modules/lists/watched";
 import { isRewatch, type DiarySnapshot } from "./domain";
 
 /**
@@ -32,13 +33,15 @@ async function earlierDays(executor: Executor, userId: string, mediaItemId: stri
 /**
  * "Günlüğe ekle": each picked item gets a row on the day, on its own (one failure doesn't stop the rest).
  * A rating and a note go with a single item only. An item the person logged before that day is a rewatch.
+ * Lists of theirs that ask for it let go of what was logged (`removed`).
  */
 export async function addDiaryEntries(
   userId: string,
   items: { key: string; label: string; media: MediaInput }[],
   fields: DiaryFields,
-): Promise<BatchResult> {
+): Promise<BatchResult & { removed: ListRemoval[] }> {
   const result: BatchResult = { added: [], ids: [], failed: [] };
+  const logged: string[] = [];
   const single = items.length === 1;
   for (const item of items) {
     try {
@@ -58,12 +61,14 @@ export async function addDiaryEntries(
         .returning({ id: diaryEntries.id });
       result.ids.push(row.id);
       result.added.push(item.key);
+      logged.push(media.id);
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       result.failed.push({ key: item.key, label: item.label, message: error.message });
     }
   }
-  return result;
+  const removed = await removeWatchedFromLists(db, userId, logged.map((mediaItemId) => ({ mediaItemId, day: fields.day })));
+  return { ...result, removed };
 }
 
 async function requireOwnEntry(userId: string, entryId: string) {

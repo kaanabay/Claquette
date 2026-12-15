@@ -154,6 +154,11 @@ Rules that keep this codebase working:
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
   (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)
   sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).
+- A personal list may take what its owner finishes off by itself (`lists.remove_watched`, "Günlüğüne eklenen bu listeden
+  çıksın", per list, off by default): every way a watch is written ("İzledim", "Günlüğe ekle", finishing in a shared
+  list, an import) calls `removeWatchedFromLists` (`src/modules/lists/watched.ts`), and only a watch on or after the day
+  the item came onto the list counts (`watchedSince`; no day, no effect). What it took off comes back on "Geri al"
+  (an import keeps it in `imports.effects`). Turning it on asks first about items already finished.
 - A diary row may have no day (`watched_on` null, shown under "Tarihsiz"): code reading days handles null (`compareDays`,
   `Dated`), the year summary skips such rows and "latest finish" orders them last.
 - Importing (`src/modules/imports`, `/import`) opens a Letterboxd, Goodreads or Trakt export in the browser (only the rows

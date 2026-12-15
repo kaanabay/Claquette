@@ -20,6 +20,12 @@ import type { FinishUndo } from "../service";
 
 type Item = ListPageData["items"][number];
 
+/**
+ * How the list treats a finished item: what the dialog remembered last time there, or (`automatic`) the
+ * list takes what its owner finishes off by itself ("Günlüğüne eklenen bu listeden çıksın").
+ */
+export type FinishSetting = { remembered: boolean | null; automatic: boolean };
+
 const pill = "h-7 w-fit max-w-full px-2.5";
 
 /**
@@ -29,7 +35,7 @@ const pill = "h-7 w-fit max-w-full px-2.5";
  * again (a rewatch: another diary row) or take the mark off. One finished in a shared list links there
  * (its progress is kept in that list). `compact`: the button is only an icon (compact rows).
  */
-export function FinishControl({ item, remembered, compact = false }: { item: Item; remembered: boolean | null; compact?: boolean }) {
+export function FinishControl({ item, setting, compact = false }: { item: Item; setting: FinishSetting; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const label = progressLabel("completed", item.media.mediaType);
@@ -64,7 +70,7 @@ export function FinishControl({ item, remembered, compact = false }: { item: Ite
         {finish ? <Check /> : <Circle />} {compact ? null : text}
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} labelledBy={headingId}>
-        <FinishForm item={item} label={label} remembered={remembered} headingId={headingId} close={() => setOpen(false)} />
+        <FinishForm item={item} label={label} setting={setting} headingId={headingId} close={() => setOpen(false)} />
       </Modal>
     </>
   );
@@ -73,18 +79,18 @@ export function FinishControl({ item, remembered, compact = false }: { item: Ite
 function FinishForm({
   item,
   label,
-  remembered,
+  setting,
   headingId,
   close,
 }: {
   item: Item;
   label: string;
-  remembered: boolean | null;
+  setting: FinishSetting;
   headingId: string;
   close: () => void;
 }) {
   const fid = useFieldId();
-  const defaults = finishDefaults(remembered);
+  const defaults = finishDefaults(setting.remembered);
   const marked = item.finish?.marked === true;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -173,20 +179,11 @@ function FinishForm({
           </span>
         </label>
       ) : null}
-      <label className="flex items-start gap-2.5 text-sm">
-        <Checkbox name="remove" defaultChecked={defaults.remove} className="mt-0.5" />
-        <span>
-          <span className="block font-medium">Listeden çıkar</span>
-          <span className="block text-xs text-muted-foreground">İşaretin profilinde kalır; öge yalnız bu listeden çıkar.</span>
-        </span>
-      </label>
-      <label className="flex items-start gap-2.5 text-sm">
-        <Checkbox name="remember" defaultChecked={defaults.remember} className="mt-0.5" />
-        <span>
-          <span className="block font-medium">Bu liste için seçimimi hatırla</span>
-          <span className="block text-xs text-muted-foreground">“Listeden çıkar” bu listede bir dahaki sefere de böyle gelir.</span>
-        </span>
-      </label>
+      {setting.automatic ? (
+        <p className="text-sm text-muted-foreground">Bu liste bitirdiklerini kendiliğinden çıkarır (Liste ayarları); işaretin profilinde kalır.</p>
+      ) : (
+        <FinishChoices defaults={defaults} />
+      )}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -206,5 +203,26 @@ function FinishForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+function FinishChoices({ defaults }: { defaults: { remove: boolean; remember: boolean } }) {
+  return (
+    <>
+      <label className="flex items-start gap-2.5 text-sm">
+        <Checkbox name="remove" defaultChecked={defaults.remove} className="mt-0.5" />
+        <span>
+          <span className="block font-medium">Listeden çıkar</span>
+          <span className="block text-xs text-muted-foreground">İşaretin profilinde kalır; öge yalnız bu listeden çıkar.</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2.5 text-sm">
+        <Checkbox name="remember" defaultChecked={defaults.remember} className="mt-0.5" />
+        <span>
+          <span className="block font-medium">Bu liste için seçimimi hatırla</span>
+          <span className="block text-xs text-muted-foreground">“Listeden çıkar” bu listede bir dahaki sefere de böyle gelir.</span>
+        </span>
+      </label>
+    </>
   );
 }

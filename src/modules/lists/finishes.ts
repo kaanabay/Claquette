@@ -29,6 +29,17 @@ export function finishedNotice(title: string, mediaType: string, removed: boolea
 }
 
 /**
+ * The notice's word for the lists a watch took items off by themselves: "“İzlenecekler” listenden çıktı.",
+ * "“A” ve “B” listelerinden de çıktı." (`also`: after the notice of the mark itself). Null: none.
+ */
+export function leftListsNotice(listTitles: readonly string[], also = false): string | null {
+  const titles = [...new Set(listTitles)].map((title) => `“${title}”`);
+  if (titles.length === 0) return null;
+  const names = titles.length === 1 ? titles[0] : `${titles.slice(0, -1).join(", ")} ve ${titles.at(-1)}`;
+  return `${names} ${titles.length === 1 ? "listenden" : "listelerinden"}${also ? " de" : ""} çıktı.`;
+}
+
+/**
  * A finished item as its row shows it: the person's own mark (theirs to change) or a shared list's.
  * `finishedAt` is null for a mark whose date isn't known (finished elsewhere, imported without a day).
  */

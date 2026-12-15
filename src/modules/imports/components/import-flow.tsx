@@ -18,7 +18,7 @@ import { ImportReview } from "./import-review";
 
 type Phase = "pick" | "summary" | "matching" | "review" | "preview" | "writing" | "done";
 
-type Outcome = { importId: string; added: number; updated: number; listItems: number; failed: number; full: number; kept: boolean };
+type Outcome = { importId: string; added: number; updated: number; listItems: number; failed: number; full: number; removed: number; kept: boolean };
 
 const NOUN = { letterboxd: "film", goodreads: "kitap", trakt: "başlık" } as const;
 
@@ -168,7 +168,7 @@ export function ImportFlow() {
     setPhase("preview");
     setFlipped(new Set());
     const titles = toWrite(current);
-    const total: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [] };
+    const total: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [], leaving: 0, leavingLists: [] };
     setPreview(null);
     for (const batch of batches(titles.map((title) => toApply(title)), 40)) {
       const response = await previewImportAction({ source: current.source, titles: batch });
@@ -181,6 +181,8 @@ export function ImportFlow() {
       total.dismissed += response.preview.dismissed;
       total.changes.push(...response.preview.changes);
       total.conflicts.push(...response.preview.conflicts);
+      total.leaving += response.preview.leaving;
+      total.leavingLists = [...new Set([...total.leavingLists, ...response.preview.leavingLists])];
     }
     const brought = toMatch(current).filter((title) => title.watches.length > 0 || title.mediaType === "tv");
     const skipped = brought.filter((title) => !matched(results, title.key)).length;
@@ -198,7 +200,7 @@ export function ImportFlow() {
     const titles = toWrite(current);
     const chosen = listsToWrite(current);
     const listItems = chosen.flatMap((list) => list.items.filter((item) => matched(results, item.titleKey)).map((item) => ({ list, item })));
-    const done = { importId: started.importId, added: 0, updated: 0, listItems: 0, failed: 0, full: 0 };
+    const done = { importId: started.importId, added: 0, updated: 0, listItems: 0, failed: 0, full: 0, removed: 0 };
     setProgress({ done: 0, total: titles.length + listItems.length, label: "Yazılıyor" });
     for (const batch of batches(titles.map((title) => toApply(title, keepOf)), 20)) {
       const response = await applyImportAction({ importId: started.importId, isPrivate, titles: batch });
@@ -208,6 +210,7 @@ export function ImportFlow() {
       }
       done.added += response.result.added;
       done.updated += response.result.updated;
+      done.removed += response.result.removed;
       done.failed += response.result.failed.length;
       setProgress((value) => ({ ...value, done: value.done + batch.length }));
     }
@@ -428,6 +431,9 @@ export function ImportFlow() {
               {preview.updated > 0 ? <li>{`${preview.updated} kaydın bilgisi ${SOURCE_AT[file.source]}yle değişecek`}</li> : null}
               {preview.skipped > 0 ? <li>{`${preview.skipped} ${noun} bulunamadığı için atlanacak`}</li> : null}
               {preview.dismissed > 0 ? <li>{`${preview.dismissed} kaydı Claquette'te sildiğin için yeniden eklenmeyecek`}</li> : null}
+              {preview.leaving > 0 ? (
+                <li>{`${preview.leaving} öge bitirdiklerini kendiliğinden çıkaran listelerinden çıkacak (${preview.leavingLists.map((title) => `“${title}”`).join(", ")})`}</li>
+              ) : null}
               {listsToWrite(file).map((list) => (
                 <li key={list.key} className="wrap-anywhere">{`“${list.title}” listesine ${list.items.filter((item) => matched(results, item.titleKey)).length} öge`}</li>
               ))}
@@ -469,6 +475,7 @@ export function ImportFlow() {
             <li>{`${outcome.added} kayıt günlüğüne eklendi`}</li>
             {outcome.updated > 0 ? <li>{`${outcome.updated} kayıt güncellendi`}</li> : null}
             {outcome.listItems > 0 ? <li>{`${outcome.listItems} öge listelerine eklendi`}</li> : null}
+            {outcome.removed > 0 ? <li>{`${outcome.removed} öge bitirdiklerini kendiliğinden çıkaran listelerinden çıktı`}</li> : null}
             {outcome.full > 0 ? <li>{`${outcome.full} öge liste dolu olduğu için eklenemedi`}</li> : null}
             {outcome.failed > 0 ? <li>{`${outcome.failed} başlık kaynağından alınamadı; dosyayı yeniden yüklersen yeniden denenir`}</li> : null}
           </ul>

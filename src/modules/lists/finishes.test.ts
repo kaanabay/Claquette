@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishDefaults, finishedNotice, itemFinish, latestFinishes, rememberedChoice } from "./finishes";
+import { finishDefaults, finishedNotice, itemFinish, latestFinishes, leftListsNotice, rememberedChoice } from "./finishes";
 
 const day = (iso: string) => new Date(`${iso}T12:00:00+03:00`);
 
@@ -59,5 +59,14 @@ describe("latestFinishes", () => {
       { mediaItemId: "a", finishedAt: day("2026-04-01"), from: "shared" },
     ];
     expect(latestFinishes(rows).map((row) => `${row.mediaItemId}:${row.from}`)).toEqual(["a:shared", "b:shared"]);
+  });
+});
+
+describe("the notice for lists a watch took items off", () => {
+  it("names each list once, and says nothing when none", () => {
+    expect(leftListsNotice([])).toBeNull();
+    expect(leftListsNotice(["İzlenecekler", "İzlenecekler"])).toBe("“İzlenecekler” listenden çıktı.");
+    expect(leftListsNotice(["A", "B"], true)).toBe("“A” ve “B” listelerinden de çıktı.");
+    expect(leftListsNotice(["A", "B", "C"])).toBe("“A”, “B” ve “C” listelerinden çıktı.");
   });
 });

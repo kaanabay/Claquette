@@ -37,6 +37,10 @@ export const lists = pgTable(
     // What the owner does with an item they mark finished ("İzledim") here, when they asked the list to
     // remember: true = take it off the list, false = keep it. Null = not remembered (the dialog keeps it).
     removeWhenFinished: boolean("remove_when_finished"),
+    // The owner asked that what they finish leaves this list by itself ("Günlüğüne eklenen bu listeden
+    // çıksın"): a new diary row or a shared list's finish, on or after the day the item came onto the list,
+    // takes it off (src/modules/lists/watched.ts). An archived list keeps what it holds.
+    removeWatched: boolean("remove_watched").notNull().default(false),
     // The owner's hand-made order of their lists ("Listelerim", ordered by hand): smaller first. Empty for a
     // list made since the order was last saved: such lists come first, newest first.
     position: integer("position"),

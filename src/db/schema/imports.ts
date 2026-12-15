@@ -35,11 +35,19 @@ export const imports = pgTable(
     listItems: integer("list_items").notNull().default(0),
     changes: jsonb("changes").$type<ImportChange[]>().notNull().default([]),
     linkChanges: jsonb("link_changes").$type<ImportLinkChange[]>().notNull().default([]),
+    // What its new diary rows set off elsewhere (items that left the person's lists), put back on "Geri al".
+    effects: jsonb("effects").$type<ImportEffect[]>().notNull().default([]),
     createdAt: createdAt(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [index("imports_user_idx").on(t.userId, t.createdAt)],
 );
+
+/** A list item a run's new diary row took off a list that asks for it (`lists.remove_watched`). */
+export type ImportEffect = {
+  kind: "list_item";
+  item: { id: string; listId: string; mediaItemId: string; position: number; note: string | null; addedAt: string };
+};
 
 /** An import link as it was before a run changed it (null: the run made it), to put back on "Geri al". */
 export type ImportLinkChange = { key: string; before: { entryId: string; merged: boolean; seen: ImportSeen | null; importId: string | null } | null };

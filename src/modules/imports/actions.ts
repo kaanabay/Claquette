@@ -171,9 +171,14 @@ export async function finishImportAction(importId: string): Promise<{ kept: bool
 export async function undoImportAction(importId: string): Promise<{ notice: string } | Failure> {
   const user = await requireUser();
   try {
-    const { deleted, restored, lists } = await undoImport(user.id, importId);
+    const { deleted, restored, lists, listItems } = await undoImport(user.id, importId);
     refresh();
-    const parts = [`${deleted} kayıt silindi`, restored > 0 ? `${restored} kayıt eski hâline döndü` : null, lists > 0 ? `${lists} liste silindi` : null].filter(Boolean);
+    const parts = [
+      `${deleted} kayıt silindi`,
+      restored > 0 ? `${restored} kayıt eski hâline döndü` : null,
+      lists > 0 ? `${lists} liste silindi` : null,
+      listItems > 0 ? `${listItems} öge listesine geri kondu` : null,
+    ].filter(Boolean);
     return { notice: `Aktarım geri alındı: ${parts.join(", ")}.` };
   } catch (error) {
     return failure(error, "Geri alınamadı.");

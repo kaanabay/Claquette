@@ -3,12 +3,15 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
+import { leftListsNotice } from "@/modules/lists/finishes";
+import { restoreListItemsAction } from "@/modules/lists/actions";
 import { markProgressAction } from "../actions";
 import { PROGRESS_STATUSES, progressLabel, type ProgressStatus } from "../labels";
 
 /**
  * The viewer's own status on the item's page. Finishing (or passing on) a pool candidate alone takes
- * it out of the pool to "Tur dışı"; the notice says so and its "Geri al" puts both back.
+ * it out of the pool to "Tur dışı"; the notice says so and its "Geri al" puts both back. Finishing also
+ * takes the item off the viewer's lists that ask for it; another notice offers to put it back.
  */
 export function ProgressButtons({
   entryId,
@@ -32,6 +35,18 @@ export function ProgressButtons({
         return;
       }
       setError(null);
+      const left = leftListsNotice(result.leftLists);
+      if (left) {
+        toast(`“${title}” ${left}`, {
+          action: {
+            label: "Geri al",
+            onClick: async () => {
+              const undone = await restoreListItemsAction(result.removed);
+              if (undone?.error) toast(undone.error, { isError: true });
+            },
+          },
+        });
+      }
       if (!result.leftPool) return;
       const previous = result.previous ?? "planned";
       toast(`“${title}” havuzdan tur dışına geçti; diğerleri kendi zamanında bitirebilir.`, {

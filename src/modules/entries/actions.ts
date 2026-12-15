@@ -8,6 +8,7 @@ import { daySchema, formValues } from "@/lib/forms";
 import { fromDayValue } from "@/lib/short-date";
 import { requireUser } from "@/modules/auth/session";
 import { readMediaToAdd } from "@/modules/media/input";
+import { leftListsNotice } from "@/modules/lists/finishes";
 import { PROGRESS_STATUSES, type ProgressStatus } from "./labels";
 import {
   addNote,
@@ -22,6 +23,7 @@ import {
   toggleVote,
   unplanEntry,
   updateProgress,
+  type ProgressResult,
   type Placement,
 } from "./service";
 import { FINISHED_CHOICES } from "./tracking";
@@ -97,19 +99,20 @@ export async function deleteEntryAction(_prev: ActionState, formData: FormData):
 async function entryAction<T extends z.ZodType>(
   formData: FormData,
   schema: T,
-  run: (userId: string, input: z.infer<T>) => Promise<void>,
+  run: (userId: string, input: z.infer<T>) => Promise<string | void>,
 ): Promise<ActionState> {
   const user = await requireUser();
   const parsed = schema.safeParse(formValues(formData));
   // Small forms have no room for field messages, so the first problem becomes the message.
   if (!parsed.success) return validationError(parsed.error, parsed.error.issues[0]?.message);
+  let success: string | void;
   try {
-    await run(user.id, parsed.data);
+    success = await run(user.id, parsed.data);
   } catch (error) {
     return toActionState(error);
   }
   refresh();
-  return undefined;
+  return success ? { success } : undefined;
 }
 
 export async function changeEntryStateAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -143,10 +146,11 @@ const progressSchema = z.object({
 
 export async function updateProgressAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return entryAction(formData, progressSchema, async (userId, input) => {
-    await updateProgress(userId, input.entryId, {
+    const result = await updateProgress(userId, input.entryId, {
       status: input.status,
       rating: input.rating === undefined ? undefined : input.rating === 0 ? null : input.rating,
     });
+    return leftListsNotice(result.leftLists) ?? undefined;
   });
 }
 
@@ -164,7 +168,7 @@ export async function markProgressAction(
   entryId: string,
   status: ProgressStatus,
   options: { backToPool?: boolean } = {},
-): Promise<{ error: string } | { previous: ProgressStatus | null; leftPool: boolean }> {
+): Promise<{ error: string } | ProgressResult> {
   const user = await requireUser();
   if (!z.uuid().safeParse(entryId).success || !z.enum(PROGRESS_STATUSES).safeParse(status).success) {
     return { error: "Öge bulunamadı." };

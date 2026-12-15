@@ -43,7 +43,7 @@ import {
 import type { ListLayout } from "../domain";
 import type { ListPageData } from "../queries";
 import { ListTargets } from "./add-to-list";
-import { FinishControl } from "./finish-control";
+import { FinishControl, type FinishSetting } from "./finish-control";
 import { PosterGrid } from "./poster-grid";
 
 type Item = ListPageData["items"][number];
@@ -70,7 +70,7 @@ export function ListItemsEditor({
   layout,
   items,
   shareTargets,
-  removeWhenFinished,
+  finishing,
 }: {
   listId: string;
   isRanked: boolean;
@@ -80,7 +80,7 @@ export function ListItemsEditor({
   items: Item[];
   shareTargets: ShareTarget[];
   /** What the owner asked this list to remember about "İzledim" (null: nothing). */
-  removeWhenFinished: boolean | null;
+  finishing: FinishSetting;
 }) {
   const manual = sort === "manual";
   const [limit, setLimit] = useState(PAGE);
@@ -153,7 +153,7 @@ export function ListItemsEditor({
                 item={item}
                 listId={listId}
                 shareTargets={shareTargets}
-                removeWhenFinished={removeWhenFinished}
+                finishing={finishing}
                 headingId={headingId}
                 coverClassName="w-20"
               />
@@ -172,7 +172,7 @@ export function ListItemsEditor({
                   rank={rankOf(id)}
                   draggable={manual && !filtering}
                   shareTargets={shareTargets}
-                  removeWhenFinished={removeWhenFinished}
+                  finishing={finishing}
                 />
               ))}
             </ol>
@@ -194,7 +194,7 @@ type RowProps = {
   rank: number | null;
   draggable: boolean;
   shareTargets: ShareTarget[];
-  removeWhenFinished: boolean | null;
+  finishing: FinishSetting;
 };
 
 /** What dragging needs on a row, and its handle (or nothing, when the row is not dragged). */
@@ -231,7 +231,7 @@ function useSortableRow(item: Item, draggable: boolean) {
 const metaOf = (item: Item) =>
   [`${item.type.icon} ${item.type.label}`, item.media.year, item.media.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
 
-function SortableRow({ item, listId, rank, draggable, shareTargets, removeWhenFinished }: RowProps) {
+function SortableRow({ item, listId, rank, draggable, shareTargets, finishing }: RowProps) {
   const { handle, rowProps, isDragging } = useSortableRow(item, draggable);
   return (
     <li
@@ -245,7 +245,7 @@ function SortableRow({ item, listId, rank, draggable, shareTargets, removeWhenFi
       {rank !== null ? (
         <span className="w-6 shrink-0 pt-2 text-right text-lg font-semibold tabular-nums text-muted-foreground">{rank}</span>
       ) : null}
-      <ItemBody item={item} listId={listId} shareTargets={shareTargets} removeWhenFinished={removeWhenFinished} coverClassName="w-12 sm:w-14" />
+      <ItemBody item={item} listId={listId} shareTargets={shareTargets} finishing={finishing} coverClassName="w-12 sm:w-14" />
     </li>
   );
 }
@@ -258,14 +258,14 @@ function ItemBody({
   item,
   listId,
   shareTargets,
-  removeWhenFinished,
+  finishing,
   headingId,
   coverClassName,
 }: {
   item: Item;
   listId: string;
   shareTargets: ShareTarget[];
-  removeWhenFinished: boolean | null;
+  finishing: FinishSetting;
   headingId?: string;
   coverClassName: string;
 }) {
@@ -279,7 +279,7 @@ function ItemBody({
           <MediaTitle media={item.media} />
         </Title>
         {meta ? <p className={cn("text-xs text-muted-foreground", headingId ? "wrap-anywhere" : "truncate")}>{meta}</p> : null}
-        <FinishControl item={item} remembered={removeWhenFinished} />
+        <FinishControl item={item} setting={finishing} />
         <DateEditor itemId={item.id} addedAt={item.addedAt} />
         <NoteEditor itemId={item.id} note={item.note} />
       </div>
@@ -295,7 +295,7 @@ function ItemBody({
  * A compact row: the handle, cover, name and what it is in one or two lines, "İzledim" as an icon. The note
  * shows in a line; editing it, the date and removing are in the item's menu.
  */
-function CompactRow({ item, listId, rank, draggable, shareTargets, removeWhenFinished }: RowProps) {
+function CompactRow({ item, listId, rank, draggable, shareTargets, finishing }: RowProps) {
   const { handle, rowProps, isDragging } = useSortableRow(item, draggable);
   const [editing, setEditing] = useState<"note" | "date" | null>(null);
   const { remove, pending } = useRemoveItem(item);
@@ -320,7 +320,7 @@ function CompactRow({ item, listId, rank, draggable, shareTargets, removeWhenFin
           <p className="truncate text-xs text-muted-foreground">{meta}</p>
           {item.note ? <p className="truncate text-xs italic text-muted-foreground">“{item.note}”</p> : null}
         </div>
-        <FinishControl item={item} remembered={removeWhenFinished} compact />
+        <FinishControl item={item} setting={finishing} compact />
         <ItemMenu
           item={item}
           listId={listId}

@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { formatShortDate } from "@/lib/short-date";
 import { cn } from "@/lib/utils";
+import { restoreListItemsAction } from "@/modules/lists/actions";
+import { leftListsNotice } from "@/modules/lists/finishes";
 import { markProgressAction } from "../actions";
 import { progressLabel, type ProgressStatus } from "../labels";
 
 /**
  * One tap marks an item finished for the viewer (today), or takes it back; the notice offers
- * "Geri al". Another day is set on the item's page. Where `canSkip`, a second button says the viewer
+ * "Geri al" (which also puts back what finishing took off the viewer's lists that ask for it). Another day is set on the item's page. Where `canSkip`, a second button says the viewer
  * won't do it at all ("İzlemeyeceğim"): nobody waits for them any more.
  */
 export function ProgressToggle({
@@ -45,12 +47,15 @@ export function ProgressToggle({
         return;
       }
       const previous = result.previous ?? "planned";
-      toast(message, {
+      const left = leftListsNotice(result.leftLists, true);
+      toast(left ? `${message} ${left}` : message, {
         action: {
           label: "Geri al",
           onClick: async () => {
             const undone = await markProgressAction(entryId, previous);
             if ("error" in undone) toast(undone.error, { isError: true });
+            const back = result.removed.length > 0 ? await restoreListItemsAction(result.removed) : undefined;
+            if (back?.error) toast(back.error, { isError: true });
           },
         },
       });

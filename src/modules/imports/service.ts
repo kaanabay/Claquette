@@ -1,10 +1,12 @@
 import "server-only";
 import { and, count, desc, eq, inArray, max, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { diaryEntries, importLinks, imports, listItems, lists, mediaItems, type ImportCandidate, type ImportChange, type ImportLinkChange, type ImportSeen } from "@/db/schema";
+import { diaryEntries, importLinks, imports, listItems, lists, mediaItems, type ImportCandidate, type ImportChange, type ImportEffect, type ImportLinkChange, type ImportSeen } from "@/db/schema";
 import { AppError } from "@/lib/action-state";
 import { isUuid } from "@/lib/utils";
 import { MAX_LIST_ITEMS } from "@/modules/lists/domain";
+import { restoreListItems } from "@/modules/lists/service";
+import { removedItemOf, removeWatchedFromLists, watchedListItems, type Watch } from "@/modules/lists/watched";
 import { resolveMediaItem } from "@/modules/media/service";
 import { formatTitle } from "@/modules/media/titles";
 import { describeConflict, describeUpdate, planTitle, sourceOfKey, type ExistingRow, type ImportSource, type SourceWatch, type WatchLink } from "./domain";
@@ -139,6 +141,9 @@ export type ImportPreview = {
   changes: { title: string; lines: string[] }[];
   /** Watches Claquette has other values for: the person picks which win (by watch key). */
   conflicts: { key: string; title: string; lines: string[] }[];
+  /** Items new rows take off the person's lists that ask for it (`lists.remove_watched`), and those lists. */
+  leaving: number;
+  leavingLists: string[];
 };
 
 const keyOf = (choice: ImportCandidate) => `${choice.provider}:${choice.externalId}`;
@@ -153,7 +158,8 @@ export async function previewTitles(userId: string, source: ImportSource, titles
   const ids = await catalogIds([...matches.values()]);
   const existing = await rowsOf(userId, [...ids.values()]);
   const links = await linksOf(userId, watchKeys(titles));
-  const preview: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [] };
+  const preview: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [], leaving: 0, leavingLists: [] };
+  const watched: Watch[] = [];
   for (const title of titles) {
     const choice = matches.get(title.key);
     if (!choice) {
@@ -165,6 +171,7 @@ export async function previewTitles(userId: string, source: ImportSource, titles
     const plan = planTitle(source, watches, id ? (existing.get(id) ?? []) : [], links);
     preview.added += plan.inserts.length;
     preview.dismissed += plan.dismissed.length;
+    if (id) watched.push(...plan.inserts.map((watch) => ({ mediaItemId: id, day: watch.day })));
     for (const update of plan.updates) {
       const lines = describeUpdate(update);
       if (lines.length === 0) continue;
@@ -173,6 +180,9 @@ export async function previewTitles(userId: string, source: ImportSource, titles
     }
     for (const conflict of plan.conflicts) preview.conflicts.push({ key: conflict.key, title: nameOf(choice), lines: describeConflict(conflict) });
   }
+  const leaving = await watchedListItems(db, userId, watched);
+  preview.leaving = leaving.length;
+  preview.leavingLists = [...new Set(leaving.map((removal) => removal.listTitle))];
   return preview;
 }
 
@@ -196,17 +206,19 @@ const snapshotOf = (row: StoredRow): ImportChange => ({
   importKey: row.importKey,
 });
 
-export type ApplyResult = { added: number; updated: number; failed: { key: string; message: string }[] };
+/** `removed`: items the new rows took off the person's lists that ask for it. */
+export type ApplyResult = { added: number; updated: number; removed: number; failed: { key: string; message: string }[] };
 
 /**
  * Writes matched titles into the diary. A title new to the catalog is fetched from its source once
  * (then everyone reuses it). New rows follow `isPrivate`; changed rows keep their visibility and list.
- * Each watch's link is written too: what it was before is kept on the run, for "Geri al".
+ * Each watch's link is written too: what it was before is kept on the run, for "Geri al". New rows take
+ * their items off the person's lists that ask for it (`lists/watched.ts`); the run keeps those, to put back.
  */
 export async function applyTitles(userId: string, importId: string, titles: readonly ApplyTitle[], isPrivate: boolean): Promise<ApplyResult> {
   const run = await requireRunning(userId, importId);
   const matches = await matchesFor(userId, run.source, titles.map((title) => title.key));
-  const result: ApplyResult = { added: 0, updated: 0, failed: [] };
+  const result: ApplyResult = { added: 0, updated: 0, removed: 0, failed: [] };
   const resolved = new Map<string, string>();
   await eachLimit(
     titles.filter((title) => matches.has(title.key)),
@@ -227,6 +239,7 @@ export async function applyTitles(userId: string, importId: string, titles: read
   const links = await linksOf(userId, watchKeys(titles));
   const changes: ImportChange[] = [];
   const linkChanges: ImportLinkChange[] = [];
+  const watched: Watch[] = [];
   await db.transaction(async (tx) => {
     const linkRows: (typeof importLinks.$inferInsert)[] = [];
     for (const title of titles) {
@@ -255,6 +268,8 @@ export async function applyTitles(userId: string, importId: string, titles: read
           .returning({ id: diaryEntries.id, importKey: diaryEntries.importKey });
         result.added += inserted.length;
         for (const row of inserted) insertedIds.set(row.importKey!, row.id);
+        const days = new Map(plan.inserts.map((watch) => [watch.key, watch.day]));
+        watched.push(...inserted.map((row) => ({ mediaItemId, day: days.get(row.importKey!) ?? null })));
         // Written meanwhile by another tab: the row with that key is the one.
         const missing = plan.inserts.map((watch) => watch.key).filter((key) => !insertedIds.has(key));
         if (missing.length > 0) {
@@ -302,6 +317,9 @@ export async function applyTitles(userId: string, importId: string, titles: read
           set: { entryId: sql`excluded.entry_id`, merged: sql`excluded.merged`, seen: sql`excluded.seen`, importId: sql`excluded.import_id`, updatedAt: new Date() },
         });
     }
+    const removals = await removeWatchedFromLists(tx, userId, watched);
+    result.removed = removals.length;
+    const effects: ImportEffect[] = removals.map((removal) => ({ kind: "list_item", item: { ...removedItemOf(removal), addedAt: removal.addedAt.toISOString() } }));
     await tx
       .update(imports)
       .set({
@@ -309,6 +327,7 @@ export async function applyTitles(userId: string, importId: string, titles: read
         updated: sql`${imports.updated} + ${result.updated}`,
         changes: sql`${imports.changes} || ${JSON.stringify(changes)}::jsonb`,
         linkChanges: sql`${imports.linkChanges} || ${JSON.stringify(linkChanges)}::jsonb`,
+        effects: sql`${imports.effects} || ${JSON.stringify(effects)}::jsonb`,
       })
       .where(eq(imports.id, importId));
   });
@@ -404,20 +423,22 @@ export async function applyList(userId: string, importId: string, spec: ImportLi
   return result;
 }
 
-export type UndoResult = { deleted: number; restored: number; lists: number };
+/** `listItems`: items the run had taken off lists that are back on them. */
+export type UndoResult = { deleted: number; restored: number; lists: number; listItems: number };
 
 /**
  * "Geri al": the rows the import wrote go, the rows it changed get their old values back (unless a later
  * import changed them since), and the lists it made are deleted. Items it added to a list an earlier
  * import made stay. Its links go back as they were (those it made go), so a later export brings the same
- * watches again; links to rows deleted here go too (they are no rows the person deleted).
+ * watches again; links to rows deleted here go too (they are no rows the person deleted). Items its new
+ * rows took off lists go back on them.
  */
 export async function undoImport(userId: string, importId: string): Promise<UndoResult> {
   if (!isUuid(importId)) throw notFound();
   const [run] = await db.select().from(imports).where(eq(imports.id, importId));
   if (!run || run.userId !== userId) throw notFound();
   if (run.status === "undone") throw new AppError("Bu aktarım zaten geri alındı.");
-  return db.transaction(async (tx) => {
+  const undone = await db.transaction(async (tx) => {
     const changed = run.changes.map((change) => change.id);
     let restored = 0;
     for (const change of run.changes) {
@@ -447,4 +468,6 @@ export async function undoImport(userId: string, importId: string): Promise<Undo
     await tx.update(imports).set({ status: "undone", finishedAt: run.finishedAt ?? new Date() }).where(eq(imports.id, importId));
     return { deleted: deleted.length, restored, lists: removedLists.length };
   });
+  const items = run.effects.flatMap((effect) => (effect.kind === "list_item" ? [{ ...effect.item, addedAt: new Date(effect.item.addedAt) }] : []));
+  return { ...undone, listItems: await restoreListItems(userId, items) };
 }
