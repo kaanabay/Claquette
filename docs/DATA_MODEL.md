@@ -246,7 +246,7 @@ erDiagram
     int list_items
     jsonb changes "değiştirdiği satırların önceki hâli"
     jsonb link_changes "değiştirdiği bağların önceki hâli"
-    jsonb effects "listelerden çıkardığı ögeler"
+    jsonb effects "listelerden çıkardığı ögeler, ortak listelerde bitirdikleri"
   }
   import_links {
     text user_id PK
@@ -318,7 +318,7 @@ erDiagram
 - **media_finishes (eski):** günlükten önce "İzledim" işaretleri (kişi ve öge başına bir satır). 0012 migration'ı satırlarını `diary_entries`'e kopyaladı (görünürlük aynı kalır: listesi silinmiş olan gizli); artık okunmuyor ve yazılmıyor, sonra kaldırılacak.
 
 ### İçe aktarma
-- **imports:** bir Letterboxd, Goodreads ya da Trakt aktarımı: kimin, hangi kaynaktan, durumu (`running` yazılıyor ya da yarıda kaldı, `done`, `undone` geri alındı) ve kaç satır eklediği, değiştirdiği, listelere kaç öge koyduğu. `changes` aktarımın değiştirdiği günlük satırlarının önceki hâli (gün, puan, not, "Yeniden" ve önceki aktarım bilgisi), `link_changes` değiştirdiği bağların önceki hâli, `effects` yeni satırlarının kişinin listelerinden çıkardığı ögeler (`remove_watched`): "Geri al" bunları geri yazar, ögeleri listelerine geri koyar, aktarımın eklediği satırları ve açtığı listeleri siler. Kullanıcı silinirse aktarımları da silinir; aktarım silinirse satırlarındaki `import_id` boşalır.
+- **imports:** bir Letterboxd, Goodreads ya da Trakt aktarımı: kimin, hangi kaynaktan, durumu (`running` yazılıyor ya da yarıda kaldı, `done`, `undone` geri alındı) ve kaç satır eklediği, değiştirdiği, listelere kaç öge koyduğu. `changes` aktarımın değiştirdiği günlük satırlarının önceki hâli (gün, puan, not, "Yeniden" ve önceki aktarım bilgisi), `link_changes` değiştirdiği bağların önceki hâli, `effects` yeni satırlarının yan etkileri: kişinin listelerinden çıkardığı ögeler (`remove_watched`) ve ortak listelerde bitirdiği ögeler (kişinin oradaki önceki durumuyla): "Geri al" bunları geri yazar, ögeleri listelerine geri koyar, ortak listedeki işaretleri eski hâline getirir, aktarımın eklediği satırları ve açtığı listeleri siler. Kullanıcı silinirse aktarımları da silinir; aktarım silinirse satırlarındaki `import_id` boşalır.
 - **import_links:** kaynaktaki her izlemenin (`key`, ör. `trakt:history:<kimlik>`) gittiği günlük satırı. `entry_id` bilerek yabancı anahtar değil: satır yoksa kişi onu silmiştir ve izleme bir daha getirilmez. `merged` tarihsiz bir izlemenin puanı ve notu başka satıra gitti demek. `seen` kaynağın geçen sefer söylediği (gün, puan, "Yeniden", notun parmak izi): sonraki dosya yalnız kaynakta değişeni getirir, Claquette'te değişeni ezmez.
 - **import_matches:** kişinin dosyasındaki her başlığın neye çıktığı (anahtar dosyadaki başlık: Letterboxd'da ad ve yıl, Goodreads'te kitap kimliği). Aynı dosya yeniden yüklenince kaynaklara sorulmaz; yalnız `missing` bir günden eskiyse yeniden aranır. `by_person` kişinin kendi seçimi ya da "Atla"sı: otomatik arama onu ezmez.
 - **lists üstündeki `imported_items`:** aktarımların listeye koyduğu (ya da orada bulduğu) ögeler: sahibin sonradan çıkardığı öge sonraki dosyayla geri konmaz.

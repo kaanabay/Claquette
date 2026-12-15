@@ -69,6 +69,12 @@ export const SAME_WATCH_DAYS = 7;
  */
 export const watchedSince = (day: string | null, since: Date): boolean => day !== null && day >= toDayValue(since);
 
+/** The earliest of these days that counts after `since` (`watchedSince`), or null when none does. */
+export function firstWatchSince(days: readonly (string | null)[], since: Date): string | null {
+  const counted = days.filter((day): day is string => watchedSince(day, since)).sort();
+  return counted[0] ?? null;
+}
+
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
 /**

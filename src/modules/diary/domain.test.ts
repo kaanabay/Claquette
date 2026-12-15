@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupByMonth, isRewatch, loggedNotice, monthLabel, pairSharedFinishes, watchedSince } from "./domain";
+import { countTypes, deletedNotice, diarySnapshotSchema, entryIsVisible, groupByMonth, isRewatch, loggedNotice, monthLabel, firstWatchSince, pairSharedFinishes, watchedSince } from "./domain";
 
 describe("entryIsVisible", () => {
   it("shows the owner everything", () => {
@@ -138,5 +138,16 @@ describe("watchedSince", () => {
   it("never counts an older watch, or one without a day", () => {
     expect(watchedSince("2026-01-02", added)).toBe(false);
     expect(watchedSince(null, added)).toBe(false);
+  });
+});
+
+describe("firstWatchSince", () => {
+  const added = new Date("2026-01-03T12:00:00+03:00");
+  it("takes the earliest watch from that day on", () => {
+    expect(firstWatchSince(["2026-02-01", "2025-12-30", "2026-01-03", null], added)).toBe("2026-01-03");
+  });
+  it("is null when every watch is older or undated", () => {
+    expect(firstWatchSince(["2025-12-30", null], added)).toBeNull();
+    expect(firstWatchSince([], added)).toBeNull();
   });
 });

@@ -561,15 +561,18 @@ export type ProgressResult = {
 /**
  * Saves the user's own status and/or rating. `backToPool` is the "Geri al" of a change that took a
  * pool candidate out of the pool: with the status put back, the item returns to the pool too.
+ * `finishedOn`: a finish set off by a watch logged elsewhere (`from-diary.ts`) counts from its day.
  */
 export async function updateProgress(
   userId: string,
   entryId: string,
   patch: { status?: ProgressStatus; rating?: number | null },
-  options: { backToPool?: boolean } = {},
+  options: { backToPool?: boolean; finishedOn?: Date } = {},
 ): Promise<ProgressResult> {
   const { entry, challenge } = await loadEntryContext(entryId, userId);
   const now = new Date();
+  // A finish another watch set off counts from that watch's day.
+  const at = options.finishedOn ?? now;
 
   const [existing] = await db
     .select()
@@ -583,8 +586,8 @@ export async function updateProgress(
   const values = {
     status,
     rating,
-    startedAt: existing?.startedAt ?? (status === "in_progress" || status === "completed" ? now : null),
-    completedAt: status === "completed" ? (justCompleted ? now : (existing?.completedAt ?? now)) : null,
+    startedAt: existing?.startedAt ?? (status === "in_progress" || status === "completed" ? at : null),
+    completedAt: status === "completed" ? (justCompleted ? at : (existing?.completedAt ?? at)) : null,
   };
 
   await db

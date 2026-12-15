@@ -13,6 +13,7 @@ import { isRewatch, type DiarySnapshot } from "@/modules/diary/domain";
 import { entriesFor, restoreDiaryEntries, snapshotOf } from "@/modules/diary/service";
 import { rememberedChoice } from "./finishes";
 import { removedItemOf, removeWatchedFromLists } from "./watched";
+import { finishSharedFromWatches, undoSharedFinishes, type SharedFinish } from "@/modules/entries/from-diary";
 import { listSeenBy } from "./queries";
 
 export type ListFields = { title: string; description: string | null; visibility: ListVisibility; isRanked: boolean };
@@ -298,6 +299,8 @@ export type FinishUndo = {
   removed: RemovedListItem | null;
   /** Items the mark took off the person's other lists that ask for it (`lists.remove_watched`). */
   alsoRemoved: RemovedListItem[];
+  /** Shared list items the mark finished for the person (`entries/from-diary.ts`). */
+  shared: SharedFinish[];
   list: { id: string; removeWhenFinished: boolean | null } | null;
 };
 
@@ -307,7 +310,8 @@ export type FinishUndo = {
  * unless `again` asks for another one (a rewatch). With `remove` the item also leaves the list and the
  * mark stays. With `remember` the list keeps that choice for the next time; without it the list forgets any.
  * A list that takes what its owner finishes off by itself (`remove_watched`) does so whatever was chosen,
- * and so do their other such lists holding the item (`alsoLeft` names them).
+ * and so do their other such lists holding the item (`alsoLeft` names them). In the shared lists they take
+ * part in, the item counts as finished for them (`undo.shared`).
  */
 export async function finishListItem(
   userId: string,
@@ -366,9 +370,11 @@ export async function finishListItem(
       deleted: [],
       removed: remove ? item : null,
       alsoRemoved: others.map(removedItemOf),
+      shared: [] as SharedFinish[],
       list: changedList ? { id: item.listId, removeWhenFinished: list.removeWhenFinished } : null,
     };
   });
+  undo.shared = await finishSharedFromWatches(userId, [{ mediaItemId: undo.mediaItemId, day: choice.day }]);
   const [media] = await db
     .select({ ...titleColumns, mediaType: mediaItems.mediaType })
     .from(mediaItems)
@@ -391,7 +397,7 @@ export async function unfinish(userId: string, mediaItemId: string): Promise<{ t
   return {
     title: media ? formatTitle(media) : "Öge",
     count: deleted.length,
-    undo: { mediaItemId, created: null, changed: null, deleted: deleted.map(snapshotOf), removed: null, alsoRemoved: [], list: null },
+    undo: { mediaItemId, created: null, changed: null, deleted: deleted.map(snapshotOf), removed: null, alsoRemoved: [], shared: [], list: null },
   };
 }
 
@@ -403,6 +409,7 @@ export async function unfinish(userId: string, mediaItemId: string): Promise<{ t
 export async function undoFinish(userId: string, undo: FinishUndo): Promise<void> {
   if (undo.removed) await restoreListItem(userId, undo.removed);
   await restoreListItems(userId, undo.alsoRemoved);
+  await undoSharedFinishes(userId, undo.shared);
   if (undo.list) {
     await requireOwnList(userId, undo.list.id);
     await db.update(lists).set({ removeWhenFinished: undo.list.removeWhenFinished }).where(eq(lists.id, undo.list.id));

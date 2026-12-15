@@ -10,8 +10,9 @@ import { fromDayValue } from "@/lib/short-date";
 import { readMediaToAdd } from "@/modules/media/input";
 import { isSortKey, type SortKey } from "@/modules/media/sort";
 import { diarySnapshotSchema } from "@/modules/diary/domain";
+import { PROGRESS_STATUSES } from "@/modules/entries/labels";
 import { isListLayout, LIST_VISIBILITIES, LISTS_ORDERS, MAX_LIST_ITEMS } from "./domain";
-import { finishedNotice, leftListsNotice } from "./finishes";
+import { finishedNotice, leftListsNotice, sharedFinishedNotice } from "./finishes";
 import {
   addListItem,
   addListItems,
@@ -290,6 +291,13 @@ export async function setRemoveWatchedAction(
   }
 }
 
+const sharedFinishSchema = z.object({
+  entryId: z.uuid(),
+  challengeTitle: z.string().max(200),
+  previous: z.enum(PROGRESS_STATUSES).nullable(),
+  leftPool: z.boolean(),
+});
+
 const finishChoiceSchema = z.object({ itemId: z.uuid(), day: daySchema, again: z.boolean(), remove: z.boolean(), remember: z.boolean() });
 
 /** Called directly from the "İzledim" dialog; hands back the notice and what its "Geri al" needs. */
@@ -307,7 +315,13 @@ export async function finishListItemAction(input: {
   try {
     const result = await finishListItem(user.id, itemId, { day, again, remove, remember });
     refresh();
-    const notice = [finishedNotice(result.title, result.mediaType, result.removed), leftListsNotice(result.alsoLeft, true)].filter(Boolean).join(" ");
+    const notice = [
+      finishedNotice(result.title, result.mediaType, result.removed),
+      leftListsNotice(result.alsoLeft, true),
+      sharedFinishedNotice(result.undo.shared.map((finish) => finish.challengeTitle)),
+    ]
+      .filter(Boolean)
+      .join(" ");
     return { notice, undo: result.undo };
   } catch (error) {
     return { error: toActionState(error)?.error ?? "İşaretlenemedi." };
@@ -334,6 +348,7 @@ const finishUndoSchema = z.object({
   deleted: z.array(diarySnapshotSchema).max(500),
   removed: removedItemSchema.nullable(),
   alsoRemoved: z.array(removedItemSchema).max(MAX_LIST_ITEMS),
+  shared: z.array(sharedFinishSchema).max(200),
   list: z.object({ id: z.uuid(), removeWhenFinished: z.boolean().nullable() }).nullable(),
 });
 

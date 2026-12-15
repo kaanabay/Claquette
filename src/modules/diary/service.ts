@@ -8,6 +8,7 @@ import { titleColumns } from "@/modules/media/columns";
 import { resolveMediaItem, type MediaInput } from "@/modules/media/service";
 import { formatTitle } from "@/modules/media/titles";
 import { removeWatchedFromLists, type ListRemoval } from "@/modules/lists/watched";
+import { finishSharedFromWatches, type SharedFinish } from "@/modules/entries/from-diary";
 import { isRewatch, type DiarySnapshot } from "./domain";
 
 /**
@@ -33,13 +34,14 @@ async function earlierDays(executor: Executor, userId: string, mediaItemId: stri
 /**
  * "Günlüğe ekle": each picked item gets a row on the day, on its own (one failure doesn't stop the rest).
  * A rating and a note go with a single item only. An item the person logged before that day is a rewatch.
- * Lists of theirs that ask for it let go of what was logged (`removed`).
+ * Lists of theirs that ask for it let go of what was logged (`removed`), and their shared lists count it
+ * finished for them (`shared`).
  */
 export async function addDiaryEntries(
   userId: string,
   items: { key: string; label: string; media: MediaInput }[],
   fields: DiaryFields,
-): Promise<BatchResult & { removed: ListRemoval[] }> {
+): Promise<BatchResult & { removed: ListRemoval[]; shared: SharedFinish[] }> {
   const result: BatchResult = { added: [], ids: [], failed: [] };
   const logged: string[] = [];
   const single = items.length === 1;
@@ -67,8 +69,10 @@ export async function addDiaryEntries(
       result.failed.push({ key: item.key, label: item.label, message: error.message });
     }
   }
-  const removed = await removeWatchedFromLists(db, userId, logged.map((mediaItemId) => ({ mediaItemId, day: fields.day })));
-  return { ...result, removed };
+  const watches = logged.map((mediaItemId) => ({ mediaItemId, day: fields.day }));
+  const removed = await removeWatchedFromLists(db, userId, watches);
+  const shared = await finishSharedFromWatches(userId, watches);
+  return { ...result, removed, shared };
 }
 
 async function requireOwnEntry(userId: string, entryId: string) {

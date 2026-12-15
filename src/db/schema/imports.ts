@@ -3,7 +3,8 @@ import { users } from "./auth";
 import { createdAt, updatedAt } from "./columns";
 
 // Importing someone's history from another site (see src/modules/imports): their own export file, read in
-// their browser. What it brings goes into their diary and personal lists, never into the shared lists.
+// their browser. What it brings goes into their diary and personal lists, never into the shared lists (a new
+// watch counts there as any watch does: src/modules/entries/from-diary.ts).
 export const importSource = pgEnum("import_source", ["letterboxd", "goodreads", "trakt"]);
 // running = being written (a closed page leaves it so; the same file uploaded again continues it).
 export const importStatus = pgEnum("import_status", ["running", "done", "undone"]);
@@ -35,7 +36,8 @@ export const imports = pgTable(
     listItems: integer("list_items").notNull().default(0),
     changes: jsonb("changes").$type<ImportChange[]>().notNull().default([]),
     linkChanges: jsonb("link_changes").$type<ImportLinkChange[]>().notNull().default([]),
-    // What its new diary rows set off elsewhere (items that left the person's lists), put back on "Geri al".
+    // What its new diary rows set off elsewhere (items that left the person's lists, shared list items they
+    // finished), put back on "Geri al".
     effects: jsonb("effects").$type<ImportEffect[]>().notNull().default([]),
     createdAt: createdAt(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -43,11 +45,13 @@ export const imports = pgTable(
   (t) => [index("imports_user_idx").on(t.userId, t.createdAt)],
 );
 
-/** A list item a run's new diary row took off a list that asks for it (`lists.remove_watched`). */
-export type ImportEffect = {
-  kind: "list_item";
-  item: { id: string; listId: string; mediaItemId: string; position: number; note: string | null; addedAt: string };
-};
+/**
+ * What a run's new diary rows set off, put back on "Geri al": a list item taken off a list that asks for
+ * it (`lists.remove_watched`), or a shared list item they finished for the person (with what they had there).
+ */
+export type ImportEffect =
+  | { kind: "list_item"; item: { id: string; listId: string; mediaItemId: string; position: number; note: string | null; addedAt: string } }
+  | { kind: "progress"; entryId: string; previous: "planned" | "in_progress" | "completed" | "dropped" | "skipped" | null; leftPool: boolean };
 
 /** An import link as it was before a run changed it (null: the run made it), to put back on "Geri al". */
 export type ImportLinkChange = { key: string; before: { entryId: string; merged: boolean; seen: ImportSeen | null; importId: string | null } | null };

@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/utils";
 import { MAX_LIST_ITEMS } from "@/modules/lists/domain";
 import { restoreListItems } from "@/modules/lists/service";
 import { removedItemOf, removeWatchedFromLists, watchedListItems, type Watch } from "@/modules/lists/watched";
+import { finishSharedFromWatches, sharedToFinish, undoSharedFinishes } from "@/modules/entries/from-diary";
 import { resolveMediaItem } from "@/modules/media/service";
 import { formatTitle } from "@/modules/media/titles";
 import { describeConflict, describeUpdate, planTitle, sourceOfKey, type ExistingRow, type ImportSource, type SourceWatch, type WatchLink } from "./domain";
@@ -18,7 +19,8 @@ import { matchesFor } from "./match";
 // page leaves the run "running"; the same file uploaded again continues it (rows it wrote are found by
 // their links). Every watch brought is linked to its row (import_links): a later export of the same site
 // brings only what is new or changed there, and never what the person deleted here.
-// The shared lists are never touched, and nothing here notifies anyone.
+// Nothing is added to shared lists; a new watch counts there as any watch does (entries/from-diary.ts),
+// and only that notifies anyone.
 
 export type ApplyTitle = { key: string; watches: SourceWatch[] };
 
@@ -144,6 +146,9 @@ export type ImportPreview = {
   /** Items new rows take off the person's lists that ask for it (`lists.remove_watched`), and those lists. */
   leaving: number;
   leavingLists: string[];
+  /** Shared list items new rows finish for the person (`entries/from-diary.ts`), and those lists. */
+  finishing: number;
+  finishingLists: string[];
 };
 
 const keyOf = (choice: ImportCandidate) => `${choice.provider}:${choice.externalId}`;
@@ -158,7 +163,7 @@ export async function previewTitles(userId: string, source: ImportSource, titles
   const ids = await catalogIds([...matches.values()]);
   const existing = await rowsOf(userId, [...ids.values()]);
   const links = await linksOf(userId, watchKeys(titles));
-  const preview: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [], leaving: 0, leavingLists: [] };
+  const preview: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [], leaving: 0, leavingLists: [], finishing: 0, finishingLists: [] };
   const watched: Watch[] = [];
   for (const title of titles) {
     const choice = matches.get(title.key);
@@ -183,6 +188,9 @@ export async function previewTitles(userId: string, source: ImportSource, titles
   const leaving = await watchedListItems(db, userId, watched);
   preview.leaving = leaving.length;
   preview.leavingLists = [...new Set(leaving.map((removal) => removal.listTitle))];
+  const finishing = await sharedToFinish(userId, watched);
+  preview.finishing = finishing.length;
+  preview.finishingLists = [...new Set(finishing.map((pick) => pick.challengeTitle))];
   return preview;
 }
 
@@ -206,19 +214,20 @@ const snapshotOf = (row: StoredRow): ImportChange => ({
   importKey: row.importKey,
 });
 
-/** `removed`: items the new rows took off the person's lists that ask for it. */
-export type ApplyResult = { added: number; updated: number; removed: number; failed: { key: string; message: string }[] };
+/** `removed`: items the new rows took off the person's lists that ask for it; `finished`: shared list items they finished. */
+export type ApplyResult = { added: number; updated: number; removed: number; finished: number; failed: { key: string; message: string }[] };
 
 /**
  * Writes matched titles into the diary. A title new to the catalog is fetched from its source once
  * (then everyone reuses it). New rows follow `isPrivate`; changed rows keep their visibility and list.
  * Each watch's link is written too: what it was before is kept on the run, for "Geri al". New rows take
- * their items off the person's lists that ask for it (`lists/watched.ts`); the run keeps those, to put back.
+ * their items off the person's lists that ask for it (`lists/watched.ts`) and finish them in the shared lists
+ * they take part in (`entries/from-diary.ts`); the run keeps both, to put back.
  */
 export async function applyTitles(userId: string, importId: string, titles: readonly ApplyTitle[], isPrivate: boolean): Promise<ApplyResult> {
   const run = await requireRunning(userId, importId);
   const matches = await matchesFor(userId, run.source, titles.map((title) => title.key));
-  const result: ApplyResult = { added: 0, updated: 0, removed: 0, failed: [] };
+  const result: ApplyResult = { added: 0, updated: 0, removed: 0, finished: 0, failed: [] };
   const resolved = new Map<string, string>();
   await eachLimit(
     titles.filter((title) => matches.has(title.key)),
@@ -331,6 +340,15 @@ export async function applyTitles(userId: string, importId: string, titles: read
       })
       .where(eq(imports.id, importId));
   });
+  const finished = await finishSharedFromWatches(userId, watched);
+  result.finished = finished.length;
+  if (finished.length > 0) {
+    const effects: ImportEffect[] = finished.map(({ entryId, previous, leftPool }) => ({ kind: "progress", entryId, previous, leftPool }));
+    await db
+      .update(imports)
+      .set({ effects: sql`${imports.effects} || ${JSON.stringify(effects)}::jsonb` })
+      .where(eq(imports.id, importId));
+  }
   return result;
 }
 
@@ -423,15 +441,15 @@ export async function applyList(userId: string, importId: string, spec: ImportLi
   return result;
 }
 
-/** `listItems`: items the run had taken off lists that are back on them. */
-export type UndoResult = { deleted: number; restored: number; lists: number; listItems: number };
+/** `listItems`: items the run had taken off lists that are back on them; `finishes`: shared finishes taken back. */
+export type UndoResult = { deleted: number; restored: number; lists: number; listItems: number; finishes: number };
 
 /**
  * "Geri al": the rows the import wrote go, the rows it changed get their old values back (unless a later
  * import changed them since), and the lists it made are deleted. Items it added to a list an earlier
  * import made stay. Its links go back as they were (those it made go), so a later export brings the same
  * watches again; links to rows deleted here go too (they are no rows the person deleted). Items its new
- * rows took off lists go back on them.
+ * rows took off lists go back on them, and the shared list items they finished go back as they were.
  */
 export async function undoImport(userId: string, importId: string): Promise<UndoResult> {
   if (!isUuid(importId)) throw notFound();
@@ -469,5 +487,7 @@ export async function undoImport(userId: string, importId: string): Promise<Undo
     return { deleted: deleted.length, restored, lists: removedLists.length };
   });
   const items = run.effects.flatMap((effect) => (effect.kind === "list_item" ? [{ ...effect.item, addedAt: new Date(effect.item.addedAt) }] : []));
-  return { ...undone, listItems: await restoreListItems(userId, items) };
+  const progress = run.effects.flatMap((effect) => (effect.kind === "progress" ? [effect] : []));
+  await undoSharedFinishes(userId, progress);
+  return { ...undone, listItems: await restoreListItems(userId, items), finishes: progress.length };
 }

@@ -27,7 +27,7 @@ async function ImportContent() {
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Letterboxd, Goodreads ve Trakt&apos;tan aktar</h1>
         <p className="mt-1 text-muted-foreground">
           Geçmişini getir: izlediğin filmler, bitirdiğin sezonlar ve okuduğun kitaplar günleriyle günlüğüne, puanların ve incelemelerinle; istersen
-          listelerin de kişisel listelerine. Ortak listelere dokunulmaz. Aylar sonra yeni dosyayı yüklersen yalnız yeni ve değişenler gelir; burada
+          listelerin de kişisel listelerine. Ortak listelere öge eklenmez; orada bekleyen bir şeyi izlediysen “İzledim” sayılır. Aylar sonra yeni dosyayı yüklersen yalnız yeni ve değişenler gelir; burada
           sildiklerin geri gelmez.
         </p>
       </div>

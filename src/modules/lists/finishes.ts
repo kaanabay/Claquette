@@ -39,6 +39,13 @@ export function leftListsNotice(listTitles: readonly string[], also = false): st
   return `${names} ${titles.length === 1 ? "listenden" : "listelerinden"}${also ? " de" : ""} çıktı.`;
 }
 
+/** The notice's word for shared lists a watch finished the item in: "Ortak listede de işaretlendi: “A”." */
+export function sharedFinishedNotice(challengeTitles: readonly string[]): string | null {
+  const titles = [...new Set(challengeTitles)].map((title) => `“${title}”`);
+  if (titles.length === 0) return null;
+  return `${titles.length === 1 ? "Ortak listede" : "Ortak listelerde"} de işaretlendi: ${titles.join(", ")}.`;
+}
+
 /**
  * A finished item as its row shows it: the person's own mark (theirs to change) or a shared list's.
  * `finishedAt` is null for a mark whose date isn't known (finished elsewhere, imported without a day).

@@ -159,10 +159,17 @@ Rules that keep this codebase working:
   list, an import) calls `removeWatchedFromLists` (`src/modules/lists/watched.ts`), and only a watch on or after the day
   the item came onto the list counts (`watchedSince`; no day, no effect). What it took off comes back on "Geri al"
   (an import keeps it in `imports.effects`). Turning it on asks first about items already finished.
+- A watch logged anywhere but a shared list ("İzledim" on a personal list, "Günlüğe ekle", an import, a connection)
+  counts in the shared lists the person takes part in, as if they pressed "İzledim" there (`src/modules/entries/from-diary.ts`):
+  only an item the group took on (category active: a round's item or "Tur dışı"; never a suggestion waiting for an answer
+  or a pool candidate), meant for them (`suggestedFor` null or them), not finished by them yet, and watched on or after the
+  day it came onto the list (`firstWatchSince`; an undated watch counts nowhere). `updateProgress` does the rest
+  (`finishedOn`: the watch's day), so the group hears as usual; "Geri al" takes it back (an import keeps it in `effects`).
 - A diary row may have no day (`watched_on` null, shown under "Tarihsiz"): code reading days handles null (`compareDays`,
   `Dated`), the year summary skips such rows and "latest finish" orders them last.
 - Importing (`src/modules/imports`, `/import`) opens a Letterboxd, Goodreads or Trakt export in the browser (only the rows
-  to write reach the server) and writes only the person's diary and personal lists, never shared lists. Each title's match
+  to write reach the server) and writes only the person's diary and personal lists; in shared lists its new watches count
+  like any other watch (below), it never adds to them. Each title's match
   is kept per person (`import_matches`; "missing" and seasons are asked again after a day), so a re-upload asks no source
   again, and a person's own pick is never overwritten. Every watch brought is linked to its row (`import_links`, no FK on
   purpose): a row the person deleted is never brought back, and `seen` (what the source said last time) lets a later export

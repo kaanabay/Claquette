@@ -1,7 +1,8 @@
 // Importing history from Letterboxd, Goodreads and Trakt, as pure rules: what an export says (titles, the
 // times each was finished, lists), and how that merges with what the person already has in Claquette.
 // The export is read in the browser (archive.ts); the server finds each title in the catalog (match.ts)
-// and writes (service.ts). The shared lists are never touched: an import is the person's own history.
+// and writes (service.ts). An import is the person's own history: it adds nothing to shared lists (a new watch
+// only counts there as any watch does).
 import type { ImportSeen } from "@/db/schema";
 import { DIARY_NOTE_MAX, SAME_WATCH_DAYS } from "@/modules/diary/domain";
 import { titleFold } from "@/modules/media/providers/matching";

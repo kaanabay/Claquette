@@ -18,7 +18,7 @@ import { ImportReview } from "./import-review";
 
 type Phase = "pick" | "summary" | "matching" | "review" | "preview" | "writing" | "done";
 
-type Outcome = { importId: string; added: number; updated: number; listItems: number; failed: number; full: number; removed: number; kept: boolean };
+type Outcome = { importId: string; added: number; updated: number; listItems: number; failed: number; full: number; removed: number; finished: number; kept: boolean };
 
 const NOUN = { letterboxd: "film", goodreads: "kitap", trakt: "başlık" } as const;
 
@@ -168,7 +168,7 @@ export function ImportFlow() {
     setPhase("preview");
     setFlipped(new Set());
     const titles = toWrite(current);
-    const total: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [], leaving: 0, leavingLists: [] };
+    const total: ImportPreview = { added: 0, updated: 0, skipped: 0, dismissed: 0, changes: [], conflicts: [], leaving: 0, leavingLists: [], finishing: 0, finishingLists: [] };
     setPreview(null);
     for (const batch of batches(titles.map((title) => toApply(title)), 40)) {
       const response = await previewImportAction({ source: current.source, titles: batch });
@@ -183,6 +183,8 @@ export function ImportFlow() {
       total.conflicts.push(...response.preview.conflicts);
       total.leaving += response.preview.leaving;
       total.leavingLists = [...new Set([...total.leavingLists, ...response.preview.leavingLists])];
+      total.finishing += response.preview.finishing;
+      total.finishingLists = [...new Set([...total.finishingLists, ...response.preview.finishingLists])];
     }
     const brought = toMatch(current).filter((title) => title.watches.length > 0 || title.mediaType === "tv");
     const skipped = brought.filter((title) => !matched(results, title.key)).length;
@@ -200,7 +202,7 @@ export function ImportFlow() {
     const titles = toWrite(current);
     const chosen = listsToWrite(current);
     const listItems = chosen.flatMap((list) => list.items.filter((item) => matched(results, item.titleKey)).map((item) => ({ list, item })));
-    const done = { importId: started.importId, added: 0, updated: 0, listItems: 0, failed: 0, full: 0, removed: 0 };
+    const done = { importId: started.importId, added: 0, updated: 0, listItems: 0, failed: 0, full: 0, removed: 0, finished: 0 };
     setProgress({ done: 0, total: titles.length + listItems.length, label: "Yazılıyor" });
     for (const batch of batches(titles.map((title) => toApply(title, keepOf)), 20)) {
       const response = await applyImportAction({ importId: started.importId, isPrivate, titles: batch });
@@ -211,6 +213,7 @@ export function ImportFlow() {
       done.added += response.result.added;
       done.updated += response.result.updated;
       done.removed += response.result.removed;
+      done.finished += response.result.finished;
       done.failed += response.result.failed.length;
       setProgress((value) => ({ ...value, done: value.done + batch.length }));
     }
@@ -377,7 +380,7 @@ export function ImportFlow() {
             </span>
           </label>
           <p className="text-xs text-muted-foreground">
-            Ortak listelere dokunulmaz. Aynı şey Claquette&apos;te de varsa ve bilgileri farklıysa, önizlemede hangisinin geçerli olacağını sorarım.
+            Ortak listelere öge eklenmez; katıldığın ortak listelerde bekleyen bir şeyi izlediysen orada da “İzledim” sayılır. Aynı şey Claquette&apos;te de varsa ve bilgileri farklıysa, önizlemede hangisinin geçerli olacağını sorarım.
           </p>
           <div>
             <Button onClick={() => void match(file)} disabled={toMatch(file).length === 0}>{`Başlıkları bul (${toMatch(file).length})`}</Button>
@@ -434,6 +437,9 @@ export function ImportFlow() {
               {preview.leaving > 0 ? (
                 <li>{`${preview.leaving} öge bitirdiklerini kendiliğinden çıkaran listelerinden çıkacak (${preview.leavingLists.map((title) => `“${title}”`).join(", ")})`}</li>
               ) : null}
+              {preview.finishing > 0 ? (
+                <li>{`${preview.finishing} öge ortak listelerinde bitirdin olarak işaretlenecek (${preview.finishingLists.map((title) => `“${title}”`).join(", ")})`}</li>
+              ) : null}
               {listsToWrite(file).map((list) => (
                 <li key={list.key} className="wrap-anywhere">{`“${list.title}” listesine ${list.items.filter((item) => matched(results, item.titleKey)).length} öge`}</li>
               ))}
@@ -476,6 +482,7 @@ export function ImportFlow() {
             {outcome.updated > 0 ? <li>{`${outcome.updated} kayıt güncellendi`}</li> : null}
             {outcome.listItems > 0 ? <li>{`${outcome.listItems} öge listelerine eklendi`}</li> : null}
             {outcome.removed > 0 ? <li>{`${outcome.removed} öge bitirdiklerini kendiliğinden çıkaran listelerinden çıktı`}</li> : null}
+            {outcome.finished > 0 ? <li>{`${outcome.finished} öge ortak listelerinde bitirdin olarak işaretlendi`}</li> : null}
             {outcome.full > 0 ? <li>{`${outcome.full} öge liste dolu olduğu için eklenemedi`}</li> : null}
             {outcome.failed > 0 ? <li>{`${outcome.failed} başlık kaynağından alınamadı; dosyayı yeniden yüklersen yeniden denenir`}</li> : null}
           </ul>
