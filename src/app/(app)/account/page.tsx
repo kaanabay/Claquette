@@ -109,11 +109,17 @@ async function Account() {
       <Card>
         <CardHeader>
           <CardTitle>Başka sitelerden aktar</CardTitle>
-          <CardDescription>Letterboxd, Goodreads ve Trakt geçmişin günlüğüne, istersen listelerin de kişisel listelerine.</CardDescription>
+          <CardDescription>
+            Letterboxd, Goodreads ve Trakt geçmişin dosyayla günlüğüne, istersen listelerin de kişisel listelerine. Bağlantılar bundan sonra
+            yazdıklarını kendiliğinden getirir.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Link href="/import" className={buttonVariants({ variant: "outline", className: "self-start" })}>
+        <CardContent className="flex flex-wrap gap-2">
+          <Link href="/import" className={buttonVariants({ variant: "outline" })}>
             İçe aktar
+          </Link>
+          <Link href="/connections" className={buttonVariants({ variant: "outline" })}>
+            Bağlantılar
           </Link>
         </CardContent>
       </Card>

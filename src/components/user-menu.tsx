@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { isSiteAdmin } from "@/modules/admin/access";
 import { signOutAction } from "@/modules/auth/actions";
 import { getCurrentUser } from "@/modules/auth/session";
+import { ConnectionSync } from "@/modules/connections/components/connection-sync";
 import { NotificationBell } from "@/modules/notifications/components/notification-bell";
 import { getAvatarVersion } from "@/modules/people/queries";
 
@@ -21,6 +22,7 @@ export async function UserMenu() {
   return (
     <div className="flex items-center gap-2 sm:gap-3">
       <NotificationBell />
+      <ConnectionSync />
       {admin ? (
         <Link href="/admin" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Site yönetimi" title="Site yönetimi">
           <ShieldCheck />

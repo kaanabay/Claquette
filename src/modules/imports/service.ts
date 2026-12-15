@@ -26,12 +26,12 @@ export type ApplyTitle = { key: string; watches: SourceWatch[] };
 
 const notFound = () => new AppError("Aktarım bulunamadı.");
 
-/** The person's running import of this source (continued), or a new one. */
+/** The person's running import of this source from a file (continued), or a new one. */
 export async function startImport(userId: string, source: ImportSource): Promise<string> {
   const [running] = await db
     .select({ id: imports.id })
     .from(imports)
-    .where(and(eq(imports.userId, userId), eq(imports.source, source), eq(imports.status, "running")))
+    .where(and(eq(imports.userId, userId), eq(imports.source, source), eq(imports.status, "running"), eq(imports.automatic, false)))
     .orderBy(desc(imports.createdAt))
     .limit(1);
   if (running) return running.id;
@@ -450,6 +450,7 @@ export type UndoResult = { deleted: number; restored: number; lists: number; lis
  * import made stay. Its links go back as they were (those it made go), so a later export brings the same
  * watches again; links to rows deleted here go too (they are no rows the person deleted). Items its new
  * rows took off lists go back on them, and the shared list items they finished go back as they were.
+ * A run a connection wrote (`automatic`) keeps the links it made: the next sync doesn't bring what was undone.
  */
 export async function undoImport(userId: string, importId: string): Promise<UndoResult> {
   if (!isUuid(importId)) throw notFound();
@@ -470,13 +471,13 @@ export async function undoImport(userId: string, importId: string): Promise<Undo
     for (const change of [...run.linkChanges].reverse()) {
       const own = and(eq(importLinks.userId, userId), eq(importLinks.key, change.key), eq(importLinks.importId, importId));
       if (change.before) await tx.update(importLinks).set({ ...change.before, updatedAt: new Date() }).where(own);
-      else await tx.delete(importLinks).where(own);
+      else if (!run.automatic) await tx.delete(importLinks).where(own);
     }
     const deleted = await tx
       .delete(diaryEntries)
       .where(and(eq(diaryEntries.userId, userId), eq(diaryEntries.importId, importId), changed.length > 0 ? notInArray(diaryEntries.id, changed) : undefined))
       .returning({ id: diaryEntries.id });
-    if (deleted.length > 0) {
+    if (deleted.length > 0 && !run.automatic) {
       await tx.delete(importLinks).where(and(eq(importLinks.userId, userId), inArray(importLinks.entryId, deleted.map((row) => row.id))));
     }
     const removedLists = await tx

@@ -50,6 +50,10 @@ async function Diary() {
           <Link href="/import" className="font-medium text-primary underline-offset-4 hover:underline">
             Letterboxd, Goodreads ya da Trakt&apos;tan aktar
           </Link>
+          {" · "}
+          <Link href="/connections" className="font-medium text-primary underline-offset-4 hover:underline">
+            Bağlantılar
+          </Link>
         </p>
       </div>
 

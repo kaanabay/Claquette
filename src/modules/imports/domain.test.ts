@@ -53,6 +53,7 @@ describe("values", () => {
 
   it("turns a review into a note: line breaks kept, tags and entities out", () => {
     expect(cleanNote("İlk<br/>ikinci &amp; <i>son</i>")).toBe("İlk\nikinci & son");
+    expect(cleanNote("It&#39;s &#x27;good&#x27; &#xZZ; &#99999999; &lt;3")).toBe("It's 'good' &#xZZ; &#99999999; <3");
     expect(cleanNote("  ")).toBeNull();
     expect(cleanNote("x".repeat(20000))?.length).toBe(10000);
   });

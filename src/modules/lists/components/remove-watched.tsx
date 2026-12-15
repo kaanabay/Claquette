@@ -55,7 +55,7 @@ export function RemoveWatchedSetting({ listId, on }: { listId: string; on: boole
         <span>
           Günlüğüne eklenen bu listeden çıksın
           <span className="block text-xs text-muted-foreground">
-            Bir ögeyi bitirdiğinde (İzledim, günlük, ortak liste ya da içe aktarma) öge bu listeden kendiliğinden çıkar. Listeye
+            Bir ögeyi bitirdiğinde (İzledim, günlük, ortak liste, içe aktarma ya da bağlantılar) öge bu listeden kendiliğinden çıkar. Listeye
             girmeden önceki izlemeler saymaz.
           </span>
         </span>

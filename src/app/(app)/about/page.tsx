@@ -164,6 +164,14 @@ export default function AboutPage() {
             Letterboxd, Goodreads ve Trakt sahiplerinin ticari markalarıdır.
           </li>
           <li>
+            <span className="text-foreground">Bağlantılar:</span> Letterboxd&apos;ı bağlarsan kullanıcı adın saklanır ve profilinin herkese açık
+            RSS akışı (letterboxd.com/ad/rss/) bu uygulamanın sunucusundan okunur: uygulamayı açtığında (en çok on beş dakikada bir), her sabah
+            ve “Şimdi eşitle” deyince. Letterboxd&apos;a yalnız kullanıcı adın gider; şifre ya da izin istenmez. Akıştan yalnız bağladığın andan
+            sonra yazdıkların alınır ve içe aktarma gibi günlüğüne yazılır; filmler akıştaki TMDB numarasıyla bulunur. Claquette&apos;tekinden farklı
+            olan kayıtlar sen seçene kadar hesabında bekler. Bağlantıyı kaldırınca kullanıcı adın ve bekleyenler silinir; getirdikleri günlüğünde
+            kalır.
+          </li>
+          <li>
             <span className="text-foreground">Hesap ve listeler:</span> yalnızca bu uygulamanın veritabanında tutulur, kimseyle
             paylaşılmaz. Reklam ya da kullanım takibi aracı yoktur; tek çerez oturum çerezidir.
           </li>

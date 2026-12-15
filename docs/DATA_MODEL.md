@@ -45,6 +45,7 @@ erDiagram
   imports |o--o{ diary_entries : "yazdığı satırlar"
   imports |o--o{ lists : "açtığı listeler"
   users ||--o{ import_matches : "başlıkların ne çıktığı"
+  users ||--o{ connections : "bağlantıları"
   groups ||--o{ board_notes : "grup panosu"
   challenges |o--o{ board_notes : "liste panosu"
 
@@ -241,12 +242,27 @@ erDiagram
     text user_id FK
     enum source "letterboxd, goodreads, trakt"
     enum status "running, done, undone"
+    bool automatic "bir bağlantının eşitlemesi"
     int added
     int updated
     int list_items
     jsonb changes "değiştirdiği satırların önceki hâli"
     jsonb link_changes "değiştirdiği bağların önceki hâli"
     jsonb effects "listelerden çıkardığı ögeler, ortak listelerde bitirdikleri"
+  }
+  connections {
+    text user_id PK
+    enum provider PK "letterboxd, trakt"
+    text handle "sitedeki adı"
+    text_array media_types "getirdikleri: movie, tv"
+    bool is_private "yazdıkları yalnız kişiye"
+    timestamptz since "bundan sonrası gelir"
+    jsonb cursor "sitenin son durumu (Trakt)"
+    text secret "şifreli anahtarlar (Trakt)"
+    jsonb pending "bekleyen başlıklar"
+    timestamptz checked_at
+    timestamptz synced_at
+    text error
   }
   import_links {
     text user_id PK
@@ -320,6 +336,8 @@ erDiagram
 ### İçe aktarma
 - **imports:** bir Letterboxd, Goodreads ya da Trakt aktarımı: kimin, hangi kaynaktan, durumu (`running` yazılıyor ya da yarıda kaldı, `done`, `undone` geri alındı) ve kaç satır eklediği, değiştirdiği, listelere kaç öge koyduğu. `changes` aktarımın değiştirdiği günlük satırlarının önceki hâli (gün, puan, not, "Yeniden" ve önceki aktarım bilgisi), `link_changes` değiştirdiği bağların önceki hâli, `effects` yeni satırlarının yan etkileri: kişinin listelerinden çıkardığı ögeler (`remove_watched`) ve ortak listelerde bitirdiği ögeler (kişinin oradaki önceki durumuyla): "Geri al" bunları geri yazar, ögeleri listelerine geri koyar, ortak listedeki işaretleri eski hâline getirir, aktarımın eklediği satırları ve açtığı listeleri siler. Kullanıcı silinirse aktarımları da silinir; aktarım silinirse satırlarındaki `import_id` boşalır.
 - **import_links:** kaynaktaki her izlemenin (`key`, ör. `trakt:history:<kimlik>`) gittiği günlük satırı. `entry_id` bilerek yabancı anahtar değil: satır yoksa kişi onu silmiştir ve izleme bir daha getirilmez. `merged` tarihsiz bir izlemenin puanı ve notu başka satıra gitti demek. `seen` kaynağın geçen sefer söylediği (gün, puan, "Yeniden", notun parmak izi): sonraki dosya yalnız kaynakta değişeni getirir, Claquette'te değişeni ezmez.
+- **imports üstündeki `automatic`:** aktarımı bir dosya değil, bir bağlantının eşitlemesi yazdı. Dosya aktarımı yarım kalmış bir eşitlemeyi sürdürmez; böyle bir aktarımın "Geri al"ı açtığı bağları bırakır, geri alınan kayıt sonraki eşitlemede yeniden gelmez.
+- **connections:** kişinin bir siteye bağlantısı (kişi ve site başına bir satır): sitedeki adı, neleri getirdiği, yazdıklarının gizli olup olmadığı, `since` (yalnız bundan sonra yazılanlar gelir), `pending` (kendiliğinden eşitlemenin Claquette'te farklı değeri olduğu için yazmadığı başlıklar, "Şimdi eşitle" sorana kadar), `checked_at` (son eşitlemenin başladığı an: aynı anda tek eşitleme, kendiliğinden en çok 15 dakikada bir), `synced_at`, `error` (son eşitlemenin neden olmadığı). Trakt için `cursor` sitenin son değişiklik zamanlarını, `secret` şifrelenmiş anahtarları tutar (tarayıcıya hiç gitmez). Bağlantı kaldırılınca satır silinir; getirdikleri günlükte kalır. Kullanıcı silinirse bağlantıları da silinir.
 - **import_matches:** kişinin dosyasındaki her başlığın neye çıktığı (anahtar dosyadaki başlık: Letterboxd'da ad ve yıl, Goodreads'te kitap kimliği). Aynı dosya yeniden yüklenince kaynaklara sorulmaz; yalnız `missing` bir günden eskiyse yeniden aranır. `by_person` kişinin kendi seçimi ya da "Atla"sı: otomatik arama onu ezmez.
 - **lists üstündeki `imported_items`:** aktarımların listeye koyduğu (ya da orada bulduğu) ögeler: sahibin sonradan çıkardığı öge sonraki dosyayla geri konmaz.
 - **diary_entries / lists üstündeki `import_key`:** kaynaktaki izlemenin ya da listenin kalıcı anahtarı (ör. `letterboxd:diary:<adres>`, `goodreads:read:<kimlik>`), kişi başına kısmi tekil index'le. Aynı dosyayı yeniden yüklemek satırı ya da listeyi çoğaltmaz, yarıda kalan aktarım kaldığı yerden sürer. Kişinin kendi yazdığı satırda boştur.

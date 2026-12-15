@@ -31,6 +31,9 @@ export const imports = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     source: importSource("source").notNull(),
     status: importStatus("status").notNull().default("running"),
+    // Written by a connection on its own (src/modules/connections), not from a file: "Geri al" keeps its links,
+    // so what it undid never comes back with the next sync.
+    automatic: boolean("automatic").notNull().default(false),
     added: integer("added").notNull().default(0),
     updated: integer("updated").notNull().default(0),
     listItems: integer("list_items").notNull().default(0),

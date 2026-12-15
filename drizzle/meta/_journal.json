@@ -155,6 +155,13 @@
       "when": 1797346951565,
       "tag": "0021_remove_watched",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797348292705,
+      "tag": "0022_connections",
+      "breakpoints": true
     }
   ]
 }

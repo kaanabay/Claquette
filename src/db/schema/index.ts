@@ -12,3 +12,4 @@ export * from "./notifications";
 export * from "./push";
 export * from "./imports";
 export * from "./people";
+export * from "./connections";

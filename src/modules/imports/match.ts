@@ -214,7 +214,9 @@ export async function matchTitles(userId: string, source: ImportSource, requests
     const row = known.get(request.key);
     const fresh = row && Date.now() - row.updatedAt.getTime() < RETRY_MISSING_MS;
     // Kept: a person's pick, a match (a season's only for a day: its episode count may grow), "not found" for a day.
-    if (row && (row.byPerson || fresh || (row.status !== "missing" && request.mediaType !== "tv"))) {
+    // Candidates to pick from are asked again when the title now comes with its TMDB id (a connection's feed).
+    const settled = row && (row.status === "matched" || row.status === "skipped" || (row.status === "uncertain" && !request.tmdb));
+    if (row && (row.byPerson || fresh || (settled && request.mediaType !== "tv"))) {
       return { key: request.key, status: row.status, choice: row.choice, candidates: row.candidates };
     }
     let result: MatchResult;

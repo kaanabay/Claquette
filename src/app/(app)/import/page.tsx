@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { BackLink, PageSkeleton } from "@/components/page-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +30,14 @@ async function ImportContent() {
           Geçmişini getir: izlediğin filmler, bitirdiğin sezonlar ve okuduğun kitaplar günleriyle günlüğüne, puanların ve incelemelerinle; istersen
           listelerin de kişisel listelerine. Ortak listelere öge eklenmez; orada bekleyen bir şeyi izlediysen “İzledim” sayılır. Aylar sonra yeni dosyayı yüklersen yalnız yeni ve değişenler gelir; burada
           sildiklerin geri gelmez.
+        </p>
+        <p className="mt-3 rounded-lg border bg-muted/40 p-3 text-sm">
+          Bundan sonrası için{" "}
+          <Link href="/connections" className="font-medium text-primary underline-offset-4 hover:underline">
+            Bağlantılar
+          </Link>
+          : Letterboxd&apos;da yazdıkların kendiliğinden gelir.{" "}
+          <span className="font-medium">Bağlantı kuracaksan önce onu kur, sonra dosyayı al; arada kayıt kaçmaz.</span>
         </p>
       </div>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
