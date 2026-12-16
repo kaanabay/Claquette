@@ -6,13 +6,15 @@ import { cn } from "@/lib/utils";
 /**
  * A dialog over the page: the browser's own modal `<dialog>`, so focus stays inside, Escape closes
  * it and nothing behind it can be clicked. A click on the dimmed backdrop closes it too. Its content
- * is rendered only while it is open, so every opening starts fresh.
+ * is rendered only while it is open, so every opening starts fresh, unless `keepMounted` keeps it (a form
+ * whose picks should survive closing it by mistake).
  */
 export function Modal({
   open,
   onClose,
   labelledBy,
   className,
+  keepMounted = false,
   children,
 }: {
   open: boolean;
@@ -20,6 +22,7 @@ export function Modal({
   /** The id of the dialog's heading. */
   labelledBy: string;
   className?: string;
+  keepMounted?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -52,7 +55,7 @@ export function Modal({
         className,
       )}
     >
-      {open ? <div className="p-5">{children}</div> : null}
+      {open || keepMounted ? <div className="p-5">{children}</div> : null}
     </dialog>
   );
 }

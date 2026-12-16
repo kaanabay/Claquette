@@ -3,24 +3,26 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/fields";
-import { toast } from "@/components/ui/toaster";
 import { restoreListItemsAction, setRemoveWatchedAction } from "../actions";
 import type { RemovedListItem } from "../service";
 
 /**
  * "Günlüğüne eklenen bu listeden çıksın", in the list's settings: saved as soon as it changes. Turning it on
- * asks first about what the list holds that the owner finished already (they go now or stay).
+ * asks first about what the list holds that the owner finished already (they go now or stay). It says what it did
+ * in place, "Geri al" included: the settings are a dialog, and a notice at the foot of the page would sit behind it.
  */
 export function RemoveWatchedSetting({ listId, on }: { listId: string; on: boolean }) {
   const [checked, setChecked] = useState(on);
   const [asking, setAsking] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<{ removed: RemovedListItem[]; undone: boolean } | null>(null);
 
   // The box follows the click at once; it goes back if saving fails or the question is turned down.
   function save(next: boolean, existing: "ask" | "remove" | "keep") {
     const before = checked && asking === null;
     setError(null);
+    setDone(null);
     setChecked(next);
     startTransition(async () => {
       const result = await setRemoveWatchedAction(listId, next, existing);
@@ -34,7 +36,16 @@ export function RemoveWatchedSetting({ listId, on }: { listId: string; on: boole
         return;
       }
       setAsking(null);
-      if (next) announce(result.removed);
+      if (next) setDone({ removed: result.removed, undone: false });
+    });
+  }
+
+  function undo(removed: RemovedListItem[]) {
+    setError(null);
+    startTransition(async () => {
+      const undone = await restoreListItemsAction(removed);
+      if (undone?.error) setError(undone.error);
+      else setDone({ removed, undone: true });
     });
   }
 
@@ -76,6 +87,20 @@ export function RemoveWatchedSetting({ listId, on }: { listId: string; on: boole
           </div>
         </div>
       ) : null}
+      {done ? (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {done.undone
+            ? `${done.removed.length} öge listeye geri döndü. Bundan sonra bitirdiklerin yine kendiliğinden çıkar.`
+            : done.removed.length === 0
+              ? "Bundan sonra bitirdiklerin bu listeden kendiliğinden çıkar."
+              : `${done.removed.length} öge listeden çıktı. Bundan sonra bitirdiklerin de kendiliğinden çıkar.`}
+          {!done.undone && done.removed.length > 0 ? (
+            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => undo(done.removed)}>
+              Geri al
+            </Button>
+          ) : null}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -83,20 +108,4 @@ export function RemoveWatchedSetting({ listId, on }: { listId: string; on: boole
       ) : null}
     </div>
   );
-}
-
-function announce(removed: RemovedListItem[]) {
-  if (removed.length === 0) {
-    toast("Bundan sonra bitirdiklerin bu listeden kendiliğinden çıkar.");
-    return;
-  }
-  toast(`${removed.length} öge listeden çıktı. Bundan sonra bitirdiklerin de kendiliğinden çıkar.`, {
-    action: {
-      label: "Geri al",
-      onClick: async () => {
-        const undone = await restoreListItemsAction(removed);
-        if (undone?.error) toast(undone.error, { isError: true });
-      },
-    },
-  });
 }

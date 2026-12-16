@@ -1,4 +1,4 @@
-import { Archive, ListOrdered, Settings } from "lucide-react";
+import { Archive, ListOrdered } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,19 +7,17 @@ import { FilteredCount, ItemFilterBar, ItemFilterProvider, ShowLinkedItem, type 
 import { BackLink, PageSkeleton } from "@/components/page-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, SectionTitle } from "@/components/ui/misc";
 import { getCurrentUser } from "@/modules/auth/session";
 import { setListLayoutAction, setListSortAction } from "@/modules/lists/actions";
-import { AddListItemForm } from "@/modules/lists/components/add-list-item-form";
 import { VisibilityBadge } from "@/modules/lists/components/list-card";
 import { LayoutToggle } from "@/modules/lists/components/layout-toggle";
-import { ArchiveListButton, DeleteListButton, ListSettingsForm } from "@/modules/lists/components/list-forms";
-import { RemoveWatchedSetting } from "@/modules/lists/components/remove-watched";
+import { ArchiveListButton } from "@/modules/lists/components/list-forms";
+import { ListActions } from "@/modules/lists/components/list-actions";
 import { ListItemsEditor } from "@/modules/lists/components/list-items-editor";
 import { ListView } from "@/modules/lists/components/list-view";
 import { RandomPick, type LocalCandidate } from "@/modules/lists/components/random-pick";
-import { SharePanel } from "@/modules/lists/components/share-panel";
 import { ExportMenu } from "@/modules/exports/components/export-menu";
 import { isListLayout } from "@/modules/lists/domain";
 import { getListPage, getListTitle, getPublicListPreview } from "@/modules/lists/queries";
@@ -143,6 +141,22 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
               <Archive /> Arşivde
             </Badge>
           ) : null}
+        </div>
+        {/* Adding, sharing and the settings open in a dialog: the page is for the items. The menus stay at the
+            end of the row, so they open leftwards. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <ListActions
+            list={{
+              id: list.id,
+              title: list.title,
+              description: list.description,
+              visibility: list.visibility,
+              isRanked: list.isRanked,
+              removeWatched: list.removeWatched,
+            }}
+            mediaTypes={mediaTypes}
+            existing={data.existing}
+          />
           <span className="ml-auto flex items-center gap-1">
             <ArchiveListButton listId={list.id} title={list.title} archived={list.archivedAt !== null} />
             <ExportMenu base={`/lists/${list.id}`} />
@@ -150,88 +164,52 @@ async function ListContent({ params, searchParams }: Pick<PageProps<"/lists/[lis
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <aside className="flex min-w-0 flex-col gap-4 lg:order-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Paylaş</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SharePanel listId={list.id} title={list.title} visibility={list.visibility} />
-            </CardContent>
-          </Card>
-          <details className="group rounded-xl border bg-card shadow-xs">
-            <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold">
-              <Settings className="size-4 text-muted-foreground" /> Liste ayarları
-            </summary>
-            <div className="flex flex-col gap-6 px-5 pb-5">
-              <ListSettingsForm
+      <section>
+        <ItemFilterProvider>
+          <SectionTitle
+            action={
+              items.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <RandomPick local={candidates} showLabel="Listede göster" />
+                  {items.length > 1 ? <SortSelect value={sort} options={SORTS} save={setListSortAction.bind(null, list.id)} /> : null}
+                </div>
+              ) : null
+            }
+          >
+            Ögeler{" "}
+            <span className="font-normal text-muted-foreground">
+              (<FilteredCount items={filterKeys} />)
+            </span>
+          </SectionTitle>
+          {items.length > 0 ? (
+            <>
+              <div className="mb-3 flex items-start justify-end gap-3">
+                <ItemFilterBar items={filterKeys} types={typeCounts} className="min-w-0 flex-1" />
+                <LayoutToggle value={layout} save={saveLayout} />
+              </div>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {sort !== "manual"
+                  ? "Liste seçtiğin sıralamayla gösteriliyor; listeyi açan herkes böyle görür. Sürükleyerek sıralamak için “Elle”yi seç."
+                  : layout === "posters"
+                    ? "Afişler sürüklenmez: sırayı değiştirmek için Ayrıntılı ya da Kompakt görünüme geç. Sıralama ve görünüm seçimin listeyi açan herkes için geçerli olur."
+                    : "Sırayı değiştirmek için soldaki tutamacı sürükle. Sıralama ve görünüm seçimin listeyi açan herkes için geçerli olur."}
+              </p>
+              <ListItemsEditor
                 listId={list.id}
-                values={{ title: list.title, description: list.description, visibility: list.visibility, isRanked: list.isRanked }}
+                isRanked={list.isRanked}
+                sort={sort}
+                layout={layout}
+                items={items}
+                shareTargets={data.shareTargets}
+                finishing={{ remembered: list.removeWhenFinished, automatic: list.removeWatched }}
               />
-              <RemoveWatchedSetting listId={list.id} on={list.removeWatched} />
-              <DeleteListButton listId={list.id} title={list.title} />
-            </div>
-          </details>
-        </aside>
-
-        <div className="flex min-w-0 flex-col gap-6 lg:order-1">
-          <Card>
-            <CardHeader>
-              <CardTitle>Öge ekle</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <AddListItemForm listId={list.id} mediaTypes={mediaTypes} existing={data.existing} />
-            </CardContent>
-          </Card>
-          <section>
-            <ItemFilterProvider>
-              <SectionTitle
-                action={
-                  items.length > 0 ? (
-                    <div className="flex items-center gap-2">
-                      <RandomPick local={candidates} showLabel="Listede göster" />
-                      {items.length > 1 ? <SortSelect value={sort} options={SORTS} save={setListSortAction.bind(null, list.id)} /> : null}
-                    </div>
-                  ) : null
-                }
-              >
-                Ögeler{" "}
-                <span className="font-normal text-muted-foreground">
-                  (<FilteredCount items={filterKeys} />)
-                </span>
-              </SectionTitle>
-              {items.length > 0 ? (
-                <>
-                  <div className="mb-3 flex items-start justify-end gap-3">
-                    <ItemFilterBar items={filterKeys} types={typeCounts} className="min-w-0 flex-1" />
-                    <LayoutToggle value={layout} save={saveLayout} />
-                  </div>
-                  <p className="mb-3 text-xs text-muted-foreground">
-                    {sort !== "manual"
-                      ? "Liste seçtiğin sıralamayla gösteriliyor; listeyi açan herkes böyle görür. Sürükleyerek sıralamak için “Elle”yi seç."
-                      : layout === "posters"
-                        ? "Afişler sürüklenmez: sırayı değiştirmek için Ayrıntılı ya da Kompakt görünüme geç. Sıralama ve görünüm seçimin listeyi açan herkes için geçerli olur."
-                        : "Sırayı değiştirmek için soldaki tutamacı sürükle. Sıralama ve görünüm seçimin listeyi açan herkes için geçerli olur."}
-                  </p>
-                  <ListItemsEditor
-                    listId={list.id}
-                    isRanked={list.isRanked}
-                    sort={sort}
-                    layout={layout}
-                    items={items}
-                    shareTargets={data.shareTargets}
-                    finishing={{ remembered: list.removeWhenFinished, automatic: list.removeWatched }}
-                  />
-                </>
-              ) : (
-                <EmptyState title="Liste boş">Yukarıdan ilk ögeyi ekle.</EmptyState>
-              )}
-              <ShowLinkedItem />
-            </ItemFilterProvider>
-          </section>
-        </div>
-      </div>
+            </>
+          ) : (
+            <EmptyState title="Liste boş">“Öge ekle” ile ilk ögeyi ekle.</EmptyState>
+          )}
+          <ShowLinkedItem />
+        </ItemFilterProvider>
+      </section>
     </div>
   );
 }

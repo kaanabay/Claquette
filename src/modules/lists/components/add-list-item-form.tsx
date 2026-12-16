@@ -16,7 +16,13 @@ import type { ExistingMedia } from "@/modules/media/keys";
 import type { MediaTypeOption } from "@/modules/media/types";
 import { addListItemAction } from "../actions";
 
-type Props = { listId: string; mediaTypes: MediaTypeOption[]; existing: ExistingMedia };
+type Props = {
+  listId: string;
+  mediaTypes: MediaTypeOption[];
+  existing: ExistingMedia;
+  /** After a clean run, before the new rows light up (the dialog holding the form closes). */
+  onAdded?: () => void;
+};
 
 export function AddListItemForm(props: Props) {
   return (
@@ -26,7 +32,7 @@ export function AddListItemForm(props: Props) {
   );
 }
 
-function AddListItemFormInner({ listId, mediaTypes, existing }: Props) {
+function AddListItemFormInner({ listId, mediaTypes, existing, onAdded }: Props) {
   const { state, pending, formProps } = useFormAction(addListItemAction);
   const [picked, setPicked] = useBasket(existing);
   const [manualFilled, setManualFilled] = useState(false);
@@ -36,14 +42,14 @@ function AddListItemFormInner({ listId, mediaTypes, existing }: Props) {
   const announced = useRef(state);
   const fid = useFieldId();
 
-  // Announce a clean run and light up the new rows where they are; the page stays put (the form is
-  // still open for the next one), "Göster" goes to them. Once: effects run again when a hidden route
-  // is shown again.
+  // Announce a clean run and light up the new rows where they are; the page stays put, "Göster" goes to
+  // them. Once: effects run again when a hidden route is shown again.
   useEffect(() => {
     if (!state?.success || announced.current === state) return;
     announced.current = state;
+    onAdded?.();
     announceAdded(state.success, state.created ?? []);
-  }, [state]);
+  }, [state, onAdded]);
 
   // Drop what went in. After a clean run start over with an empty picker; after a partial one
   // keep the failed items, so they can be fixed or dropped.

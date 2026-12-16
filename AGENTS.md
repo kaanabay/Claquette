@@ -193,7 +193,10 @@ Rules that keep this codebase working:
   `x-vercel-ip-country` for that request (never stored), else TR (`resolveCountry`); every view offers "Ülkeyi
   değiştir". Item pages render it in their own `<Suspense>`; list rows open `WatchDialog`, which asks `/api/media/watch`.
 - Dialogs are `Modal` (`src/components/ui/modal.tsx`, a native modal `<dialog>`); it closes itself when its route
-  is hidden, or the page behind would stay inert.
+  is hidden, or the page behind would stay inert. Its content mounts only while open unless `keepMounted` (a form whose
+  picks should survive a click outside). A toast sits behind an open dialog: a dialog says its results (and "Geri al") itself.
+- A personal list's owner page has no side column: "Öge ekle", "Paylaş" and "Ayarlar" are buttons opening dialogs
+  (`ListActions`), so the items take the page's width.
 - Board notes (`board_notes`) are free text for people; the engine never reads them. Edits carry the version
   they started from and are refused if the note changed meanwhile.
 - After signing in, navigate with a full load (`window.location`): links prefetched while signed out
