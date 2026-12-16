@@ -166,6 +166,12 @@ Rules that keep this codebase working:
   or a pool candidate), meant for them (`suggestedFor` null or them), not finished by them yet, and watched on or after the
   day it came onto the list (`firstWatchSince`; an undated watch counts nowhere). `updateProgress` does the rest
   (`finishedOn`: the watch's day), so the group hears as usual; "Geri al" takes it back (an import keeps it in `effects`).
+- The year's story (`/story`, `src/modules/story`) opens every year from 30 December to the end of 15 January (Turkey's
+  days, `storyYear`); outside it the page and its picture are missing and nothing mentions it. Read today with
+  `storyToday()` (tests set `STORY_TEST_TODAY`, never read on Vercel). Its cards come from the rows the year page counts
+  and the groups' shared lists (`groupYear`; never an "Öneri kutusu", nor someone who left); `storySlides` drops cards with
+  nothing to say. Home shows its banner and the daily reminder pushes it once a year (`storyKey` kept in `reminded_keys`)
+  to whoever `hasStory`. The year page stays as it is all year.
 - A diary row may have no day (`watched_on` null, shown under "Tarihsiz"): code reading days handles null (`compareDays`,
   `Dated`), the year summary skips such rows and "latest finish" orders them last.
 - Importing (`src/modules/imports`, `/import`) opens a Letterboxd, Goodreads or Trakt export in the browser (only the rows

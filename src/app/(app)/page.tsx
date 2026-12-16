@@ -21,6 +21,9 @@ import { listMediaTypes } from "@/modules/media/service";
 import { RandomPick } from "@/modules/lists/components/random-pick";
 import { finishedAmong } from "@/modules/lists/queries";
 import { formatTitle } from "@/modules/media/titles";
+import { StoryBanner } from "@/modules/story/components/story-banner";
+import { hasStory } from "@/modules/story/queries";
+import { openStoryYear } from "@/modules/story/today";
 
 export default function HomePage() {
   return (
@@ -32,7 +35,12 @@ export default function HomePage() {
 
 async function Home() {
   const user = await requireUser();
-  const [{ groups, turns, awaitingAnswer, sharedLists, assigned }, types] = await Promise.all([getHome(user.id), listMediaTypes()]);
+  const storyOf = openStoryYear();
+  const [{ groups, turns, awaitingAnswer, sharedLists, assigned }, types, story] = await Promise.all([
+    getHome(user.id),
+    listMediaTypes(),
+    storyOf ? hasStory(user.id, storyOf) : Promise.resolve(false),
+  ]);
   const typeIcons = Object.fromEntries(types.map((type) => [type.slug, type.icon]));
   const firstName = user.name.split(" ")[0];
   const hasTasks = turns.length + awaitingAnswer.length > 0;
@@ -67,6 +75,8 @@ async function Home() {
             {pick.length > 0 ? <RandomPick local={pick} scope="page" className="ml-auto" /> : null}
           </div>
         </div>
+
+        {story && storyOf ? <StoryBanner year={storyOf} /> : null}
 
         {assigned ? <AssignedSection assigned={assigned} /> : null}
 
