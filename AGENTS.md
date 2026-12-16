@@ -153,7 +153,8 @@ Rules that keep this codebase working:
   a diary row only if its list is open to them now, or it has no list and isn't kept private (`entryIsVisible`).
   `media_finishes` is legacy (migration 0012 copied it). The dialog may start from the list's remembered choice
   (`remove_when_finished`) but never acts on its own. The year's summary (`/people/<id>/year/<year>`, `diary/year.ts`)
-  sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`).
+  sums up exactly the rows the profile shows the viewer; one item on one day counts once (`watchesIn`). `?type=` narrows
+  every number, chart and pick to one media type ("Tümü" by default); the image follows it.
 - A personal list may take what its owner finishes off by itself (`lists.remove_watched`, "Günlüğüne eklenen bu listeden
   çıksın", per list, off by default): every way a watch is written ("İzledim", "Günlüğe ekle", finishing in a shared
   list, an import) calls `removeWatchedFromLists` (`src/modules/lists/watched.ts`), and only a watch on or after the day

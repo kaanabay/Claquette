@@ -144,18 +144,20 @@ async function profileAccess(viewerId: string, personId: string) {
  * Someone's year in the diary ("2026 özeti") as the viewer may see it: the same rows their profile shows
  * the viewer, summed up. Null when the profile is closed to the viewer (it looks missing).
  */
-export async function getYearInReview(viewerId: string, personId: string, year: string) {
+export async function getYearInReview(viewerId: string, personId: string, year: string, mediaType: string | null = null) {
   const access = await profileAccess(viewerId, personId);
   if (!access) return null;
   const isSelf = viewerId === personId;
   const rows = await loadDiary(personId, { groupIds: access.siteAdmin ? "all" : access.visibleGroupIds, viewer: access.viewer });
-  const summary = yearSummary(rows, year);
+  const whole = yearSummary(rows, year);
+  // One media type picked ("only films"): every number, chart and pick of the page is of that type.
+  const summary = mediaType ? yearSummary(rows.filter((row) => row.media.mediaType === mediaType), year) : whole;
   const shown = summary ? [...summary.topRated, summary.first, summary.last] : [];
   const holding = await loadListsHolding(
     viewerId,
     shown.map((row) => row.media.id),
   );
-  return { person: access.person, isSelf, summary, years: yearsOf(rows), holding: Object.fromEntries(holding) };
+  return { person: access.person, isSelf, summary, types: whole?.types ?? [], years: yearsOf(rows), holding: Object.fromEntries(holding) };
 }
 
 export type YearInReview = NonNullable<Awaited<ReturnType<typeof getYearInReview>>>;

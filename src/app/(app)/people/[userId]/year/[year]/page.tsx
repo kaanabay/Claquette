@@ -7,11 +7,13 @@ import { BackLink, PageSkeleton } from "@/components/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, SectionTitle } from "@/components/ui/misc";
+import { cn } from "@/lib/utils";
 import { getCurrentUser, requireUser } from "@/modules/auth/session";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { MonthChart, StatTile, TypeBars, YearItem } from "@/modules/diary/components/year-review";
 import { monthName, parseYear, summaryLine } from "@/modules/diary/year";
 import { formatRating } from "@/modules/entries/labels";
+import { listMediaTypes } from "@/modules/media/service";
 import { getProfileName, getYearInReview } from "@/modules/people/queries";
 
 type Props = PageProps<"/people/[userId]/year/[year]">;
@@ -23,25 +25,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: name ? `${name} · ${year} özeti` : `${year} özeti` };
 }
 
-export default function YearPage({ params }: Props) {
+export default function YearPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <YearInReview params={params} />
+      <YearInReview params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function YearInReview({ params }: Pick<Props, "params">) {
-  const { userId, year: raw } = await params;
+async function YearInReview({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  const [{ userId, year: raw }, query, mediaTypes] = await Promise.all([params, searchParams, listMediaTypes()]);
   const user = await requireUser();
   const thisYear = todayIn("Europe/Istanbul").slice(0, 4);
   const year = parseYear(raw, thisYear);
   if (!year) notFound();
-  const data = await getYearInReview(user.id, userId, year);
+  // ?type= narrows the page to one media type; anything else is "Tümü".
+  const picked = mediaTypes.find((type) => type.slug === query.type) ?? null;
+  const data = await getYearInReview(user.id, userId, year, picked?.slug ?? null);
   // Someone whose profile is closed to the viewer looks exactly like nobody.
   if (!data) notFound();
-  const { person, isSelf, summary, years, holding } = data;
+  const { person, isSelf, summary, types, years, holding } = data;
   const base = `/people/${person.id}/year`;
+  const typeQuery = picked ? `?type=${picked.slug}` : "";
+  // The year's types to pick from; a picked type the year doesn't have stays, so the empty page says what it shows.
+  const typeChoices = picked && !types.some((type) => type.slug === picked.slug) ? [...types, { ...picked, count: 0 }] : types;
 
   return (
     <div className="flex flex-col gap-8">
@@ -55,7 +62,7 @@ async function YearInReview({ params }: Pick<Props, "params">) {
             {years.map((other) => (
               <Link
                 key={other}
-                href={`${base}/${other}`}
+                href={`${base}/${other}${typeQuery}`}
                 aria-current={other === year ? "page" : undefined}
                 className="rounded-md border px-2.5 py-1 hover:bg-muted aria-[current=page]:border-primary aria-[current=page]:bg-primary/15 aria-[current=page]:font-medium"
               >
@@ -64,11 +71,32 @@ async function YearInReview({ params }: Pick<Props, "params">) {
             ))}
           </nav>
         ) : null}
+        {typeChoices.length > 1 || picked ? (
+          <nav aria-label="İçerik türleri" className="flex flex-wrap gap-2 text-sm">
+            {[{ slug: null, label: "Tümü", icon: null }, ...typeChoices].map((type) => (
+              <Link
+                key={type.slug ?? "all"}
+                href={type.slug ? `${base}/${year}?type=${type.slug}` : `${base}/${year}`}
+                aria-current={(picked?.slug ?? null) === type.slug ? "page" : undefined}
+                className="rounded-full border px-3 py-1 hover:bg-muted aria-[current=page]:border-primary aria-[current=page]:bg-primary/15 aria-[current=page]:font-medium"
+              >
+                {type.icon ? `${type.icon} ${type.label}` : type.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
       </header>
 
       {!summary ? (
-        <EmptyState icon={<CalendarDays />} title={`${year} yılından kayıt yok`}>
-          {isSelf ? (
+        <EmptyState
+          icon={<CalendarDays />}
+          title={picked ? `${year} yılından ${picked.label.toLocaleLowerCase("tr-TR")} kaydı yok` : `${year} yılından kayıt yok`}
+        >
+          {picked ? (
+            <Link href={`${base}/${year}`} className="font-medium text-primary underline-offset-4 hover:underline">
+              Tümünü göster
+            </Link>
+          ) : isSelf ? (
             <>
               Bitirdiklerin günlüğüne gün gün yazılır; yıl özeti onlardan çıkar.{" "}
               <Link href="/diary" className="font-medium text-primary underline-offset-4 hover:underline">
@@ -100,7 +128,8 @@ async function YearInReview({ params }: Pick<Props, "params">) {
             />
           </div>
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          {/* With one type picked, "Türlere göre" would be a single bar: the months take the row. */}
+          <div className={cn("grid grid-cols-1 items-start gap-6", !picked && "lg:grid-cols-2")}>
             <Card>
               <CardHeader>
                 <CardTitle>Aylara göre</CardTitle>
@@ -114,14 +143,16 @@ async function YearInReview({ params }: Pick<Props, "params">) {
                 ) : null}
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Türlere göre</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <TypeBars types={summary.types} />
-              </CardContent>
-            </Card>
+            {!picked ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Türlere göre</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <TypeBars types={summary.types} />
+                </CardContent>
+              </Card>
+            ) : null}
           </div>
 
           {summary.topRated.length > 0 ? (
@@ -166,7 +197,7 @@ async function YearInReview({ params }: Pick<Props, "params">) {
           </section>
 
           <div>
-            <a href={`${base}/${year}/image`} download className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <a href={`${base}/${year}/image${typeQuery}`} download className={buttonVariants({ variant: "outline", size: "sm" })}>
               <Download /> Görsel olarak indir
             </a>
           </div>

@@ -11,7 +11,18 @@ const COLORS = { background: "#faf8f3", foreground: "#2b2520", muted: "#7a6f66",
 
 const oneLine = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
 
-export function YearCard({ name, summary, host }: { name: string; summary: YearSummary<DiaryRow>; host: string }) {
+export function YearCard({
+  name,
+  typeLabel = null,
+  summary,
+  host,
+}: {
+  name: string;
+  /** The one media type the card is about ("Film"); null for all of them. */
+  typeLabel?: string | null;
+  summary: YearSummary<DiaryRow>;
+  host: string;
+}) {
   const most = Math.max(...summary.months, 1);
   const types = summary.types
     .slice(0, 4)
@@ -34,7 +45,7 @@ export function YearCard({ name, summary, host }: { name: string; summary: YearS
         <div style={{ width: 22, height: 22, borderRadius: 6, background: COLORS.primary }} />
         Claquette
       </div>
-      <div style={{ display: "flex", marginTop: 48, fontSize: 40, color: COLORS.muted, ...oneLine }}>{name}</div>
+      <div style={{ display: "flex", marginTop: 48, fontSize: 40, color: COLORS.muted, ...oneLine }}>{typeLabel ? `${name} · ${typeLabel}` : name}</div>
       <div style={{ display: "flex", fontSize: 92, lineHeight: 1.05, letterSpacing: -2 }}>{`${summary.year} özeti`}</div>
 
       <div style={{ display: "flex", alignItems: "flex-end", gap: 20, marginTop: 40 }}>
