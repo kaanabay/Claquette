@@ -286,6 +286,8 @@ Kişisel listeler (`lists`, `list_items`; kod `src/modules/lists/`) ortak listel
 - **Arşiv:** sahibi bir listeyi arşive kaldırabilir (`lists.archived_at`, listenin sayfasındaki "Arşivle"; bildirimde "Geri al"). Arşivdeki liste Listelerim'in en altında, kapalı gelen "Arşiv" bölümünde durur; arama oraya da ulaşır. Başka hiçbir şeyi değişmez: herkese açıksa linki çalışır, profilde görünür (en sonda), ögeleri düzenlenir.
 - **Köprüler:** kişisel listedeki bir öge "Ortak listeye öner" ile ortak listenin ekleme formuna hazır seçili gider (`?media=<id>&mode=suggest`); öge o listede zaten varsa form bunu söyler ve seçmez. Ortak listeye eklerken de "Listelerimden" seçilebilir. Ters yönde "Listeme ekle" var (§6.10).
 
+Ortak listenin başlığındaki tür rozeti en çok üç tür yazar, gerisini sayar ("📚 Kitap, 🎬 Film, 📺 Dizi +5"; `TypesBadge`): telefonda sayfayı genişletmez. Üstüne gelince hepsi görünür, dokununca açılır, yeniden dokununca kapanır.
+
 Ortak listelerde her kart eklendiği günü gösterir. Planı olmayan listelerde (havuz, serbest, sırayla öneri) "Ögeler" bölümü tarihe, başlığa ya da yıla göre sıralanabilir (`?sort=`); planlı listelerde sıra turların kendisidir, havuz adayları oy sırasında kalır. Listeler sayfanın içinde aranır, birden çok tür içerenler türe göre de süzülür (kişisel listeler dahil, §3.9).
 
 ## 6.1 Ekleme paneli ve bildirimler

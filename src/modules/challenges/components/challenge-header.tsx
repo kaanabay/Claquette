@@ -31,6 +31,7 @@ import { describeCadence } from "../domain/cadence";
 import { BOX_LABEL } from "../domain/strategies";
 import type { ChallengePageData } from "../queries";
 import { addBlockedReason, CHALLENGE_STATUS_LABELS } from "../timeline";
+import { TypesBadge } from "./types-badge";
 
 export function ChallengeHeader({
   data,
@@ -82,11 +83,7 @@ export function ChallengeHeader({
                 <Badge>{strategy.description}</Badge>
               </>
             )}
-            <Badge>
-              {challenge.mediaTypes.length
-                ? challenge.mediaTypes.map((slug) => typeLabels[slug] ?? slug).join(", ")
-                : "Tüm içerik türleri"}
-            </Badge>
+            <TypesBadge labels={challenge.mediaTypes.map((slug) => typeLabels[slug] ?? slug)} />
           </div>
         </div>
 
