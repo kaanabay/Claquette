@@ -1,11 +1,13 @@
 "use client";
 
 import { CalendarDays, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { ShowMore } from "@/components/fold";
 import { FilterItem, matchesFilter, useItemFilter } from "@/components/item-filter";
 import { EmptyState } from "@/components/ui/misc";
 import { formatShortDate } from "@/lib/short-date";
 import { cn } from "@/lib/utils";
+import { ItemPageLink, itemHref } from "@/modules/items/components/item-page-link";
 import { ListenLinks } from "@/modules/media/components/listen-links";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { mediaFilterKey } from "@/modules/media/filter-key";
@@ -76,12 +78,17 @@ export function ListView({
                 <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className="w-8" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium leading-snug">
-                    <MediaTitle media={item.media} />
+                    <ItemName item={item} linked={canAdd} />
                   </p>
                   <p className="truncate text-xs text-muted-foreground">{metaOf(item)}</p>
                   {item.note ? <p className="truncate text-xs italic text-muted-foreground">“{item.note}”</p> : null}
                 </div>
-                {canAdd ? <AddToList item={item} /> : null}
+                {canAdd ? (
+                  <>
+                    <ItemPageLink mediaItemId={item.media.id} title={formatTitle(item.media)} compact />
+                    <AddToList item={item} />
+                  </>
+                ) : null}
               </li>
             ) : (
               <li id={`item-${item.id}`} data-highlight-id={item.id} className="flex scroll-mt-24 items-start gap-3 rounded-xl border bg-card p-3 shadow-xs sm:gap-4">
@@ -107,7 +114,7 @@ function ItemDetails({ item, canAdd, headingId }: { item: Item; canAdd: boolean;
       <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className="w-16 sm:w-20" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Title id={headingId} className="font-semibold leading-snug">
-          <MediaTitle media={item.media} />
+          <ItemName item={item} linked={canAdd && !headingId} />
         </Title>
         {nativeTitle(item.media) ? <p className="text-xs text-muted-foreground">{nativeTitle(item.media)}</p> : null}
         <p className="text-xs text-muted-foreground">
@@ -118,6 +125,8 @@ function ItemDetails({ item, canAdd, headingId }: { item: Item; canAdd: boolean;
           <CalendarDays className="size-3" /> {formatShortDate(item.addedAt)}
         </p>
         {item.note ? <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm italic text-muted-foreground">“{item.note}”</p> : null}
+        {/* Signed in, the item's own page (a signed-out visitor has none to open). */}
+        {canAdd ? <ItemPageLink mediaItemId={item.media.id} title={formatTitle(item.media)} className="mt-1 w-fit" /> : null}
         {isMusic(item.media.mediaType) ? (
           <ListenLinks media={item.media} className="mt-1 text-xs" />
         ) : item.media.externalUrl ? (
@@ -133,6 +142,16 @@ function ItemDetails({ item, canAdd, headingId }: { item: Item; canAdd: boolean;
       </div>
       {canAdd ? <AddToList item={item} className="-mt-1 -mr-1" /> : null}
     </>
+  );
+}
+
+/** The item's name; for a signed-in visitor, a link to its own page. */
+function ItemName({ item, linked }: { item: Item; linked: boolean }) {
+  if (!linked) return <MediaTitle media={item.media} />;
+  return (
+    <Link href={itemHref(item.media.id)} prefetch={false} className="hover:underline">
+      <MediaTitle media={item.media} />
+    </Link>
   );
 }
 

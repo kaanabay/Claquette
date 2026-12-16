@@ -2,6 +2,7 @@ import { RotateCcw, Star } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatShortDate, fromDayValue } from "@/lib/short-date";
+import { itemHref } from "@/modules/items/components/item-page-link";
 import { AddToListMenu } from "@/modules/lists/components/add-to-list";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
@@ -78,13 +79,10 @@ export function YearItem({ row, holding, children }: { row: Dated<DiaryRow>; hol
       <MediaCover src={row.media.imageUrl} title={formatTitle(row.media)} icon={row.type.icon} className="w-12" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="font-medium leading-snug">
-          {row.source.kind === "shared" ? (
-            <Link href={`/entries/${row.source.entryId}`} className="hover:underline">
-              <MediaTitle media={row.media} />
-            </Link>
-          ) : (
+          {/* A shared list's finish leads to its item there, a diary row to the item's own page. */}
+          <Link href={row.source.kind === "shared" ? `/entries/${row.source.entryId}` : itemHref(row.media.id)} prefetch={false} className="hover:underline">
             <MediaTitle media={row.media} />
-          )}
+          </Link>
         </p>
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{formatShortDate(fromDayValue(row.day))}</span>

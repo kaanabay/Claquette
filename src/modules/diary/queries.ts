@@ -55,11 +55,11 @@ const byDay = (a: DiaryRow, b: DiaryRow) => compareDays(a.day, b.day) || b.creat
  * A person's diary as the viewer may see it: every diary row (others: only `entryIsVisible` ones) and
  * every item they finished in the shared lists of `groupIds` ("all" for the site admin), on its day.
  * Watching something again is another row; a shared list's finish that a diary row the viewer sees already
- * logs (`pairSharedFinishes`) is that row, not another one. Newest first.
+ * logs (`pairSharedFinishes`) is that row, not another one. Newest first. `mediaItemId`: one item's rows (its page).
  */
 export async function loadDiary(
   personId: string,
-  scope: { groupIds: readonly string[] | "all"; viewer: Viewer },
+  scope: { groupIds: readonly string[] | "all"; viewer: Viewer; mediaItemId?: string },
 ): Promise<DiaryRow[]> {
   const noGroups = scope.groupIds !== "all" && scope.groupIds.length === 0;
   const [own, shared] = await Promise.all([
@@ -82,7 +82,7 @@ export async function loadDiary(
       .innerJoin(mediaItems, eq(mediaItems.id, diaryEntries.mediaItemId))
       .innerJoin(mediaTypes, eq(mediaTypes.slug, mediaItems.mediaType))
       .leftJoin(lists, eq(lists.id, diaryEntries.listId))
-      .where(eq(diaryEntries.userId, personId)),
+      .where(and(eq(diaryEntries.userId, personId), scope.mediaItemId ? eq(diaryEntries.mediaItemId, scope.mediaItemId) : undefined)),
     noGroups
       ? Promise.resolve([])
       : db
@@ -105,6 +105,7 @@ export async function loadDiary(
               eq(entryProgress.userId, personId),
               eq(entryProgress.status, "completed"),
               scope.groupIds === "all" ? undefined : inArray(challenges.groupId, [...scope.groupIds]),
+              scope.mediaItemId ? eq(entries.mediaItemId, scope.mediaItemId) : undefined,
             ),
           ),
   ]);

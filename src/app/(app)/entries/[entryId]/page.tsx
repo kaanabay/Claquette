@@ -1,9 +1,8 @@
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, PageSkeleton } from "@/components/page-skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/lib/dates";
 import { ActivityFeed } from "@/modules/activity/components/activity-feed";
@@ -23,24 +22,13 @@ import { OFF_ROUND } from "@/modules/entries/placement";
 import { PersonLink } from "@/modules/people/components/person-link";
 import { getEntryPage } from "@/modules/entries/queries";
 import { listPeople } from "@/modules/entries/tracking";
-import { AddToListMenu } from "@/modules/lists/components/add-to-list";
-import { ListenLinks } from "@/modules/media/components/listen-links";
-import { MediaCover } from "@/modules/media/components/media-cover";
-import { MediaTitle } from "@/modules/media/components/media-title";
-import { formatDuration, isMusic } from "@/modules/media/music";
-import { formatTitle, nativeTitle } from "@/modules/media/titles";
+import { ItemPageLink } from "@/modules/items/components/item-page-link";
+import { MediaHeader } from "@/modules/media/components/media-header";
+import { formatTitle } from "@/modules/media/titles";
 import { WhereToWatch } from "@/modules/watch/components/where-to-watch";
 import { isWatchable } from "@/modules/watch/domain";
 
 export const metadata: Metadata = { title: "Öge" };
-
-const SOURCE_LABELS: Record<string, string> = {
-  tmdb: "TMDB",
-  google_books: "Google Books",
-  open_library: "Open Library",
-  itunes: "Apple Podcasts",
-  apple_music: "Apple Music",
-};
 
 export default function EntryPage({ params }: PageProps<"/entries/[entryId]">) {
   return (
@@ -72,78 +60,14 @@ async function Entry({ params }: Pick<PageProps<"/entries/[entryId]">, "params">
             ? " · Havuzda"
             : "";
   const media = entry.media;
-  const facts = [
-    media.metadata.runtimeMinutes ? `${media.metadata.runtimeMinutes} dk` : null,
-    media.metadata.pageCount ? `${media.metadata.pageCount} sayfa` : null,
-    media.metadata.seasons ? `${media.metadata.seasons} sezon` : null,
-    media.metadata.episodes ? `${media.metadata.episodes} bölüm` : null,
-    media.metadata.tracks ? `${media.metadata.tracks} şarkı` : null,
-    media.metadata.durationSeconds ? formatDuration(media.metadata.durationSeconds) : null,
-    media.metadata.album ? `Albüm: ${media.metadata.album}` : null,
-    media.metadata.publisher ?? null,
-  ].filter(Boolean);
-  const genres = media.metadata.genres?.slice(0, 4) ?? [];
 
   return (
     <div className="flex flex-col gap-8">
       <BackLink href={`/challenges/${access.challenge.id}`}>{access.challenge.title}</BackLink>
 
-      <section className="flex flex-col gap-6 sm:flex-row">
-        <MediaCover src={media.imageUrl} title={formatTitle(media)} icon={entry.type.icon} className="w-40 self-start shadow-md" />
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {/* "Listeme ekle" ends the title's row: its menu opens leftwards. */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                <MediaTitle media={media} />
-              </h1>
-              {nativeTitle(media) ? <p className="text-muted-foreground">{nativeTitle(media)}</p> : null}
-            </div>
-            <AddToListMenu
-              button
-              item={{ mediaItemId: media.id, mediaType: media.mediaType, title: formatTitle(media) }}
-              holding={onMyLists}
-              className="mt-0.5"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge>
-              {entry.type.icon} {entry.type.label}
-            </Badge>
-            {media.year ? <Badge>{media.year}</Badge> : null}
-            {facts.map((fact) => (
-              <Badge key={fact}>{fact}</Badge>
-            ))}
-            {genres.map((genre) => (
-              <Badge key={genre} tone="slate">
-                {genre}
-              </Badge>
-            ))}
-          </div>
-          {media.creators.length > 0 ? (
-            <p className="text-sm">
-              <span className="text-muted-foreground">{entry.type.creatorLabel}: </span>
-              {media.creators.join(", ")}
-            </p>
-          ) : null}
-          {media.description ? (
-            <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{media.description}</p>
-          ) : null}
-          {isMusic(media.mediaType) ? (
-            // Apple Music is among them: an album's or a song's source is where it is played.
-            <ListenLinks media={media} className="text-sm" />
-          ) : media.externalUrl ? (
-            <a
-              href={media.externalUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline"
-            >
-              <ExternalLink className="size-4" /> Kaynakta aç ({SOURCE_LABELS[media.source] ?? media.source})
-            </a>
-          ) : null}
-        </div>
-      </section>
+      <MediaHeader media={media} type={entry.type} holding={onMyLists}>
+        <ItemPageLink mediaItemId={media.id} title={formatTitle(media)} className="w-fit" />
+      </MediaHeader>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">

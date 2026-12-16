@@ -198,6 +198,10 @@ Rules that keep this codebase working:
   picks should survive a click outside). A toast sits behind an open dialog: a dialog says its results (and "Geri al") itself.
 - A personal list's owner page has no side column: "Öge ekle", "Paylaş" and "Ayarlar" are buttons opening dialogs
   (`ListActions`), so the items take the page's width.
+- Every catalog item has its own page (`/items/<id>`, `src/modules/items`): `MediaHeader` (shared with the entry page) and
+  the viewer's diary rows, lists and shared lists of it. Open it with `ItemPageLink` beside "İzledim" (never in a menu;
+  `prefetch={false}`) or `itemHref`. An item typed in by hand (`source = 'manual'`) opens only to whoever meets it where
+  they may look (`getItemPage`); anyone else gets a 404.
 - Board notes (`board_notes`) are free text for people; the engine never reads them. Edits carry the version
   they started from and are refused if the note changed meanwhile.
 - After signing in, navigate with a full load (`window.location`): links prefetched while signed out

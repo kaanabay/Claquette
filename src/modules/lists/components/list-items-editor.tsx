@@ -25,6 +25,7 @@ import { toast } from "@/components/ui/toaster";
 import type { ActionState } from "@/lib/action-state";
 import { formatShortDate, toDayValue } from "@/lib/short-date";
 import { cn } from "@/lib/utils";
+import { ItemPageLink, itemHref } from "@/modules/items/components/item-page-link";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { mediaFilterKey } from "@/modules/media/filter-key";
@@ -276,10 +277,20 @@ function ItemBody({
       <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className={coverClassName} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Title id={headingId} className="font-medium leading-snug">
-          <MediaTitle media={item.media} />
+          {headingId ? (
+            <MediaTitle media={item.media} />
+          ) : (
+            <Link href={itemHref(item.media.id)} prefetch={false} className="hover:underline">
+              <MediaTitle media={item.media} />
+            </Link>
+          )}
         </Title>
         {meta ? <p className={cn("text-xs text-muted-foreground", headingId ? "wrap-anywhere" : "truncate")}>{meta}</p> : null}
-        <FinishControl item={item} setting={finishing} />
+        {/* The item's own page sits beside "İzledim", not in the menu. */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FinishControl item={item} setting={finishing} />
+          <ItemPageLink mediaItemId={item.media.id} title={formatTitle(item.media)} />
+        </div>
         <DateEditor itemId={item.id} addedAt={item.addedAt} />
         <NoteEditor itemId={item.id} note={item.note} />
       </div>
@@ -315,12 +326,15 @@ function CompactRow({ item, listId, rank, draggable, shareTargets, finishing }: 
         <MediaCover src={item.media.imageUrl} title={formatTitle(item.media)} icon={item.type.icon} className="w-8" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium leading-snug">
-            <MediaTitle media={item.media} />
+            <Link href={itemHref(item.media.id)} prefetch={false} className="hover:underline">
+              <MediaTitle media={item.media} />
+            </Link>
           </p>
           <p className="truncate text-xs text-muted-foreground">{meta}</p>
           {item.note ? <p className="truncate text-xs italic text-muted-foreground">“{item.note}”</p> : null}
         </div>
         <FinishControl item={item} setting={finishing} compact />
+        <ItemPageLink mediaItemId={item.media.id} title={formatTitle(item.media)} compact />
         <ItemMenu
           item={item}
           listId={listId}
