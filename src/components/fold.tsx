@@ -9,7 +9,7 @@ import { ChevronRight } from "lucide-react";
 import { Children, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { FilterKey } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
-import { isFiltering, matchesFilter, useItemFilter, useRevealListener } from "./item-filter";
+import { isFiltering, lookingFor, matchesFilter, useItemFilter, useRevealListener } from "./item-filter";
 import { Button } from "./ui/button";
 
 const STORAGE_PREFIX = "claquette:fold:";
@@ -45,7 +45,7 @@ function subscribe(onChange: () => void) {
 /**
  * A section whose heading folds it in and out; `action` (a button) sits beside the heading.
  * With `items`, it hides while the page's search or filter leaves none of them, and opens while a
- * search finds one inside (closing it then holds until the search changes). It also opens when the page asks
+ * search (or a day, rating or person filter) finds one inside (closing it then holds until the search changes). It also opens when the page asks
  * for an item inside it (`useShowItem`), without remembering that as the viewer's choice.
  */
 export function Fold({
@@ -92,7 +92,8 @@ export function Fold({
   });
 
   const matched = !items || items.some((key) => matchesFilter(filter, key));
-  const words = filter?.words.join(" ") ?? "";
+  // A search, or a day, rating or person filter (a type alone leaves folds as they are).
+  const words = lookingFor(filter);
   const searchOpens = items !== undefined && words !== "" && matched && closedForSearch !== words;
   const open = forceOpen || searchOpens || (choice ?? stored ?? defaultOpen);
 

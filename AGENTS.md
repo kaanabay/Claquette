@@ -63,6 +63,9 @@ Rules that keep this codebase working:
   `FilterGroup`, folds and long lists take the keys (`Fold items`, `ShowMore items`), counts `FilteredCount`. A key's
   `id` is the item's `data-highlight-id`: showing an item (`useShowItem`) opens the folds and lengthens the long lists
   holding it (`useRevealListener`); a list page does the same for a link's `#item-<id>` (`ShowLinkedItem`).
+  The diary also filters by day, rating and person (`Facets`; its keys carry `day`, `rating`, `people`; these open folds
+  like a search) and orders its rows in up to three chained levels (`src/modules/diary/browse.ts`: a tie goes oldest day
+  first, a missing value last); `DiaryBrowser` gets the rows rendered on the server and only picks and orders them.
 - Every page with items offers "Bana bir şey seç" (`RandomPick`, `src/modules/lists/components/random-pick.tsx`) inside its
   `ItemFilterProvider`, given `local` candidates (`entryPickCandidates`, `diaryPickCandidates`, `finishPickCandidates`) with
   `finished` for what the viewer finished (`finishedAmong`); on a page of one's own finishes nothing is (a rewatch). Item

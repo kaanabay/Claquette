@@ -2,13 +2,15 @@ import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { FilterEmpty, FilteredCount, ItemFilterBar, ItemFilterProvider } from "@/components/item-filter";
+import { FilteredCount, ItemFilterProvider } from "@/components/item-filter";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, SectionTitle } from "@/components/ui/misc";
 import { requireUser } from "@/modules/auth/session";
 import { DiaryAddForm } from "@/modules/diary/components/diary-add-form";
-import { DiaryMonths } from "@/modules/diary/components/diary-rows";
+import { sortValues } from "@/modules/diary/browse";
+import { DiaryBrowser } from "@/modules/diary/components/diary-browser";
+import { DiaryRowItem } from "@/modules/diary/components/diary-rows";
 import { countTypes } from "@/modules/diary/domain";
 import { diaryPickCandidates } from "@/modules/diary/pick";
 import { getDiaryPage } from "@/modules/diary/queries";
@@ -28,6 +30,15 @@ async function Diary() {
   const user = await requireUser();
   const { rows, mediaTypes, picks, holding, year, thisYear } = await getDiaryPage(user.id);
   const keys = rows.map((row) => row.filterKey);
+  // Rendered here; the browser only filters and orders them.
+  const browse = rows.map((row) => ({
+    key: row.key,
+    filterKey: row.filterKey,
+    sort: sortValues(row),
+    creators: row.media.creators,
+    node: <DiaryRowItem key={row.key} row={row} editable holding={holding[row.media.id] ?? []} />,
+  }));
+  const creatorLabels = Object.fromEntries(mediaTypes.map((type) => [type.slug, type.creatorLabel]));
 
   return (
     <div className="flex flex-col gap-8">
@@ -76,11 +87,7 @@ async function Diary() {
               </span>
             </SectionTitle>
             {rows.length > 0 ? (
-              <>
-                <ItemFilterBar items={keys} types={countTypes(rows)} searchLabel="Günlüğünde ara" className="mb-4" />
-                <DiaryMonths rows={rows} editable holding={holding} />
-                <FilterEmpty items={keys} />
-              </>
+              <DiaryBrowser rows={browse} types={countTypes(rows)} creatorLabels={creatorLabels} />
             ) : (
               <EmptyState icon={<NotebookPen />} title="Günlüğün boş">
                 Bitirdiğin bir şeyi yandan ekle; bir listede olması gerekmez.

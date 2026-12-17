@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { challenges, diaryEntries, entries, entryProgress, groupMembers, lists, mediaItems, mediaTypes } from "@/db/schema";
-import type { FilterKey } from "@/lib/search-text";
+import { foldForSearch, type FilterKey } from "@/lib/search-text";
 import { toDayValue } from "@/lib/short-date";
 import { todayIn } from "@/modules/challenges/domain/cadence";
 import { listMyPicks, loadListsHolding } from "@/modules/lists/queries";
@@ -47,6 +47,13 @@ export type DiaryRow = {
     | { kind: "shared"; entryId: string; title: string };
   filterKey: FilterKey;
 };
+
+/** What the diary's day, rating and person filters read from a row. */
+const facetsOf = (media: { creators: readonly string[] }, day: string | null, rating: number | null): Pick<FilterKey, "day" | "rating" | "people"> => ({
+  day,
+  rating,
+  people: media.creators.map(foldForSearch).filter(Boolean),
+});
 
 /** Rows newest day first, those without a day last; on one day, the latest written first. */
 const byDay = (a: DiaryRow, b: DiaryRow) => compareDays(a.day, b.day) || b.createdAt.getTime() - a.createdAt.getTime();
@@ -121,18 +128,20 @@ export async function loadDiary(
 
   const rows: DiaryRow[] = diary.map((row) => {
     const shared = row.shared.map(({ entryId, title }) => ({ entryId, title }));
+    // A row without a day takes the day the shared list knows.
+    const day = row.day ?? row.shared[0]?.day ?? null;
+    const rating = row.rating ?? row.shared.find((finish) => finish.rating !== null)?.rating ?? null;
     return {
       key: `d:${row.id}`,
-      // A row without a day takes the day the shared list knows.
-      day: row.day ?? row.shared[0]?.day ?? null,
+      day,
       createdAt: row.createdAt,
       media: row.media,
       type: row.type,
-      rating: row.rating ?? row.shared.find((finish) => finish.rating !== null)?.rating ?? null,
+      rating,
       rewatch: row.rewatch,
       note: row.note,
       source: { kind: "diary", id: row.id, listId: row.listId, listTitle: row.listTitle, isPrivate: row.isPrivate, visibleToOthers: row.visibleToOthers, shared },
-      filterKey: { ...mediaFilterKey(row.media, [row.listTitle, row.note, ...shared.map((finish) => finish.title)]), id: row.id },
+      filterKey: { ...mediaFilterKey(row.media, [row.listTitle, row.note, ...shared.map((finish) => finish.title)]), id: row.id, ...facetsOf(row.media, day, rating) },
     };
   });
   for (const row of finishes) {
@@ -147,7 +156,7 @@ export async function loadDiary(
       rewatch: false,
       note: null,
       source: { kind: "shared", entryId: row.entryId, title: row.challengeTitle },
-      filterKey: { ...mediaFilterKey(row.media, [row.challengeTitle]), id: row.entryId },
+      filterKey: { ...mediaFilterKey(row.media, [row.challengeTitle]), id: row.entryId, ...facetsOf(row.media, row.day, row.rating) },
     });
   }
   return rows.sort(byDay);

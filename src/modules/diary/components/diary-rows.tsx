@@ -1,57 +1,19 @@
 import { Lock, RotateCcw, Star } from "lucide-react";
 import Link from "next/link";
-import { Fold, ShowMore } from "@/components/fold";
-import { FilteredCount, FilterItem } from "@/components/item-filter";
+import { ShowMore } from "@/components/fold";
 import { formatShortDate, fromDayValue } from "@/lib/short-date";
 import { itemHref } from "@/modules/items/components/item-page-link";
 import { AddToListMenu } from "@/modules/lists/components/add-to-list";
 import { MediaCover } from "@/modules/media/components/media-cover";
 import { MediaTitle } from "@/modules/media/components/media-title";
 import { formatTitle } from "@/modules/media/titles";
-import { groupByMonth, UNDATED_LABEL } from "../domain";
+import { UNDATED_LABEL } from "../domain";
 import type { DiaryRow } from "../queries";
 import { DiaryRowMenu } from "./diary-row-menu";
 
 type Holding = Readonly<Record<string, readonly string[]>>;
 
-/**
- * The diary month by month: the latest month open, earlier ones folded (a search opens them), each counting
- * what the page's filter leaves. The owner
- * (`editable`) changes or deletes their own rows; a shared list's finish is changed on its item's page.
- */
-export function DiaryMonths({ rows, editable, holding }: { rows: DiaryRow[]; editable: boolean; holding: Holding }) {
-  return (
-    <div className="flex flex-col gap-6">
-      {groupByMonth(rows).map((group, index) => (
-        <Fold
-          key={group.month}
-          level={3}
-          defaultOpen={index === 0}
-          items={group.rows.map((row) => row.filterKey)}
-          title={
-            <>
-              {group.label}{" "}
-              <span className="font-normal text-muted-foreground">
-                (<FilteredCount items={group.rows.map((row) => row.filterKey)} />)
-              </span>
-            </>
-          }
-        >
-          <ul className="flex flex-col gap-3">
-            {group.rows.map((row) => (
-              <FilterItem key={row.key} filterKey={row.filterKey}>
-                <DiaryRowItem row={row} editable={editable} holding={holding[row.media.id] ?? []} />
-              </FilterItem>
-            ))}
-          </ul>
-        </Fold>
-      ))}
-    </div>
-  );
-}
-
-/** The latest rows in one run (a profile), the first five showing. */
-/** Rows one under another, the first five and "Daha fazla göster". `bare`: rows of one item on its page (no cover or name). */
+/** Rows one under another (a profile), the first five and "Daha fazla göster". `bare`: rows of one item on its page (no cover or name). */
 export function DiaryLog({ rows, editable, holding, bare = false }: { rows: DiaryRow[]; editable: boolean; holding: Holding; bare?: boolean }) {
   return (
     <ShowMore initial={5} items={rows.map((row) => row.filterKey)} as="ul" className="flex flex-col gap-3">
@@ -62,7 +24,11 @@ export function DiaryLog({ rows, editable, holding, bare = false }: { rows: Diar
   );
 }
 
-function DiaryRowItem({ row, editable, holding, bare = false }: { row: DiaryRow; editable: boolean; holding: readonly string[]; bare?: boolean }) {
+/**
+ * One row as an `<li>`: cover, name, day, rating, where it was finished, the note. The owner (`editable`)
+ * changes or deletes their own rows; a shared list's finish is changed on its item's page.
+ */
+export function DiaryRowItem({ row, editable, holding, bare = false }: { row: DiaryRow; editable: boolean; holding: readonly string[]; bare?: boolean }) {
   const meta = [row.type.label, row.media.year, row.media.creators.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
   const source = row.source;
   return (

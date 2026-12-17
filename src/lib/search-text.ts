@@ -8,8 +8,18 @@
 /**
  * How a page's search and type filter see an item: its type (or types), the text searched, and `id`, its
  * `data-highlight-id`, so a long list holding it can show it when the page asks for it ("Sayfada göster").
+ * A dated, rated item (a diary row) also gives its `day` (null: no day), `rating` (null: none) and `people`
+ * (its creators, each folded), for the date, rating and person filters.
  */
-export type FilterKey = { type?: string; types?: readonly string[]; text?: string; id?: string };
+export type FilterKey = {
+  type?: string;
+  types?: readonly string[];
+  text?: string;
+  id?: string;
+  day?: string | null;
+  rating?: number | null;
+  people?: readonly string[];
+};
 
 /** Lower case without accents, dotted and dotless i alike, punctuation as single spaces. */
 export function foldForSearch(text: string): string {

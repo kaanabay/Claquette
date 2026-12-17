@@ -3,7 +3,8 @@
 // Searching and filtering a page's items in place, without a round trip: the page wraps its item
 // sections in ItemFilterProvider and shows ItemFilterBar; every item reads the filter through
 // FilterItem (EntryCard does it itself) with its FilterKey, so sections, folds (components/fold.tsx)
-// and counts follow along. Outside a provider nothing is filtered.
+// and counts follow along. Outside a provider nothing is filtered. A page of dated, rated items (the diary)
+// also narrows them by day, rating and person (`Facets`; the keys give `day`, `rating`, `people`).
 
 import { Search, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -12,9 +13,31 @@ import { cn } from "@/lib/utils";
 import { Input } from "./ui/fields";
 import { highlight } from "./ui/highlight";
 
-export type ItemFilter = { type: string | null; words: readonly string[] };
+/** A day filter: a year (and a month of it, "03"), or the items without a day. */
+export type DayFacet = { year: string; month: string | null } | "undated";
+/** A rating filter: one rating, any rating, or none. */
+export type RatingFacet = number | "rated" | "unrated";
+/** The day, rating and person filters as chosen; `person` as typed. */
+export type Facets = { day: DayFacet | null; rating: RatingFacet | null; person: string };
+export const NO_FACETS: Facets = { day: null, rating: null, person: "" };
 
-type FilterState = { filter: ItemFilter; query: string; setType: (type: string | null) => void; setQuery: (query: string) => void };
+/** `person`: the words typed, folded; an item matches when one of its people holds them all. */
+export type ItemFilter = {
+  type: string | null;
+  words: readonly string[];
+  day?: DayFacet | null;
+  rating?: RatingFacet | null;
+  person?: readonly string[];
+};
+
+type FilterState = {
+  filter: ItemFilter;
+  query: string;
+  facets: Facets;
+  setType: (type: string | null) => void;
+  setQuery: (query: string) => void;
+  setFacets: (facets: Facets) => void;
+};
 
 const FilterContext = createContext<FilterState | null>(null);
 /** Where the page asks its sections to bring an item out (`useShowItem`, `useRevealListener`). */
@@ -24,8 +47,19 @@ const REVEAL = "reveal";
 export function ItemFilterProvider({ children }: { children: ReactNode }) {
   const [type, setType] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [facets, setFacets] = useState<Facets>(NO_FACETS);
   const [reveals] = useState(() => new EventTarget());
-  const state = useMemo(() => ({ filter: { type, words: searchWords(query) }, query, setType, setQuery }), [type, query]);
+  const state = useMemo(
+    () => ({
+      filter: { type, words: searchWords(query), day: facets.day, rating: facets.rating, person: searchWords(facets.person) },
+      query,
+      facets,
+      setType,
+      setQuery,
+      setFacets,
+    }),
+    [type, query, facets],
+  );
   return (
     <FilterContext.Provider value={state}>
       <RevealContext.Provider value={reveals}>{children}</RevealContext.Provider>
@@ -84,20 +118,54 @@ export function useItemFilter(): ItemFilter | null {
   return useContext(FilterContext)?.filter ?? null;
 }
 
+/** The page's filter with what changes it (a page's own filter controls); null outside a filtered page. */
+export function useFilterControls(): FilterState | null {
+  return useContext(FilterContext);
+}
+
+const hasFacets = (filter: ItemFilter) => Boolean(filter.day || (filter.rating !== undefined && filter.rating !== null) || filter.person?.length);
+
 export const isFiltering = (filter: ItemFilter | null): filter is ItemFilter =>
-  filter !== null && (filter.type !== null || filter.words.length > 0);
+  filter !== null && (filter.type !== null || filter.words.length > 0 || hasFacets(filter));
 
 const isSearching = (filter: ItemFilter | null) => filter !== null && filter.words.length > 0;
 
 /**
+ * What the page looks for beyond a type, as one string ("" for nothing): a search or the day, rating and
+ * person filters. Folds holding a match open for it (a type alone leaves them as they are).
+ */
+export function lookingFor(filter: ItemFilter | null): string {
+  if (!filter || (filter.words.length === 0 && !hasFacets(filter))) return "";
+  return JSON.stringify([filter.words, filter.day ?? null, filter.rating ?? null, filter.person ?? []]);
+}
+
+function matchesDay(facet: DayFacet, day: string | null | undefined): boolean {
+  if (day === undefined) return false;
+  if (facet === "undated") return day === null;
+  return day !== null && day.startsWith(facet.month ? `${facet.year}-${facet.month}-` : `${facet.year}-`);
+}
+
+function matchesRating(facet: RatingFacet, rating: number | null | undefined): boolean {
+  if (rating === undefined) return false;
+  if (facet === "rated") return rating !== null;
+  if (facet === "unrated") return rating === null;
+  return rating === facet;
+}
+
+/**
  * Whether an item passes: of the chosen type (items without a type always are; a card with `types`
- * when it holds that type), holding every word searched.
+ * when it holds that type), of the chosen day, rating and person (an item that doesn't say is not),
+ * holding every word searched.
  */
 export function matchesFilter(filter: ItemFilter | null, key: FilterKey): boolean {
   if (!isFiltering(filter)) return true;
   if (filter.type !== null) {
     if (key.types !== undefined ? !key.types.includes(filter.type) : key.type !== undefined && key.type !== filter.type) return false;
   }
+  if (filter.day && !matchesDay(filter.day, key.day)) return false;
+  if (filter.rating !== undefined && filter.rating !== null && !matchesRating(filter.rating, key.rating)) return false;
+  const person = filter.person ?? [];
+  if (person.length > 0 && !key.people?.some((name) => matchesWords(name, person))) return false;
   return filter.words.length === 0 || (key.text !== undefined && matchesWords(key.text, filter.words));
 }
 
@@ -120,12 +188,15 @@ export function ItemFilterBar({
   types = [],
   searchLabel = "Bu sayfada ara",
   className,
+  children,
 }: {
   items: readonly FilterKey[];
   types?: readonly TypeCount[];
   /** Names the box where a page has more than one ("Bitirdiklerinde ara"). */
   searchLabel?: string;
   className?: string;
+  /** A page's own filters (the diary's day, rating and person), under the search box, above the count. */
+  children?: ReactNode;
 }) {
   const state = useContext(FilterContext);
   if (!state || items.length < 2) return null;
@@ -180,6 +251,7 @@ export function ItemFilterBar({
           </div>
         ) : null}
       </div>
+      {children}
       {matches !== null ? (
         <p role="status" className="text-xs text-muted-foreground">
           {matches === 0 ? "Eşleşen yok." : `${matches} sonuç`}
@@ -213,7 +285,7 @@ export function FilterEmpty({ items, message, className }: { items: readonly Fil
   if (!isFiltering(filter) || items.length === 0 || items.some((key) => matchesFilter(filter, key))) return null;
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
-      {message ?? (isSearching(filter) ? "Aramaya uyan öge yok." : "Bu türde öge yok.")}
+      {message ?? (isSearching(filter) ? "Aramaya uyan öge yok." : hasFacets(filter) ? "Seçtiklerine uyan öge yok." : "Bu türde öge yok.")}
     </p>
   );
 }
