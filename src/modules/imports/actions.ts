@@ -25,7 +25,8 @@ const matchSchema = z.object({
         key: keySchema,
         mediaType: z.enum(["movie", "book", "tv"]),
         title: z.string().trim().min(1).max(300),
-        year: z.number().int().min(1800).max(2100).nullable(),
+        // A book's first publication may be centuries back (a Goodreads export gave 1594), an ancient one before year 1.
+        year: z.number().int().min(-5000).max(2100).nullable(),
         creators: z.array(z.string().max(200)).max(10),
         isbns: z.array(z.string().regex(/^[0-9X]{10,13}$/)).max(2),
         tmdb: z.number().int().positive().max(1e9).nullable().optional(),
