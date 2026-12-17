@@ -152,7 +152,9 @@ export async function getYearInReview(viewerId: string, personId: string, year: 
   const whole = yearSummary(rows, year);
   // One media type picked ("only films"): every number, chart and pick of the page is of that type.
   const summary = mediaType ? yearSummary(rows.filter((row) => row.media.mediaType === mediaType), year) : whole;
-  const shown = summary ? [...summary.topRated, summary.first, summary.last] : [];
+  const shown = summary
+    ? [...summary.topRated, summary.first, summary.last, ...summary.topCreators.flatMap((creator) => creator.works.map((work) => work.row))]
+    : [];
   const holding = await loadListsHolding(
     viewerId,
     shown.map((row) => row.media.id),

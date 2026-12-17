@@ -30,10 +30,13 @@ export type YearSummary<T extends YearRow> = {
   /** Best-rated items, an item once with its best rating; the later watch first on a tie. */
   topRated: T[];
   /** Names (directors, authors, artists) behind at least two different items, most first. */
-  topCreators: { name: string; count: number }[];
+  topCreators: { name: string; count: number; works: CreatorWork<T>[] }[];
   first: T;
   last: T;
 };
+
+/** An item of a name's year: its latest watch of the year, and how many times it was watched. */
+export type CreatorWork<T> = { row: T; times: number };
 
 const TOP = 5;
 
@@ -72,7 +75,8 @@ export function yearSummary<T extends YearRow>(rows: readonly T[], year: string)
   const types = new Map<string, { slug: string; label: string; icon: string; count: number }>();
   const months = Array.from({ length: 12 }, () => 0);
   const best = new Map<string, Dated<T>>();
-  const creators = new Map<string, Set<string>>();
+  // Per name, its items: the latest watch of each (watches come oldest first) and how many there were.
+  const creators = new Map<string, Map<string, CreatorWork<Dated<T>>>>();
   let ratingSum = 0;
   let ratingCount = 0;
   for (const watch of watches) {
@@ -90,8 +94,8 @@ export function yearSummary<T extends YearRow>(rows: readonly T[], year: string)
     for (const name of watch.media.creators) {
       const trimmed = name.trim();
       if (!trimmed) continue;
-      const items = creators.get(trimmed) ?? new Set<string>();
-      items.add(watch.media.id);
+      const items = creators.get(trimmed) ?? new Map<string, CreatorWork<Dated<T>>>();
+      items.set(watch.media.id, { row: watch, times: (items.get(watch.media.id)?.times ?? 0) + 1 });
       creators.set(trimmed, items);
     }
   }
@@ -109,7 +113,12 @@ export function yearSummary<T extends YearRow>(rows: readonly T[], year: string)
     ratingCount,
     topRated: [...best.values()].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.day.localeCompare(a.day)).slice(0, TOP),
     topCreators: [...creators]
-      .map(([name, items]) => ({ name, count: items.size }))
+      .map(([name, items]) => ({
+        name,
+        count: items.size,
+        // In the order they were (last) watched, as the year went.
+        works: [...items.values()].sort((a, b) => a.row.day.localeCompare(b.row.day) || a.row.createdAt.getTime() - b.row.createdAt.getTime()),
+      }))
       .filter((creator) => creator.count >= 2)
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "tr"))
       .slice(0, TOP),

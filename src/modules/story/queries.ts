@@ -188,7 +188,7 @@ export async function getStory(userId: string, year: string, today: string): Pro
         averageRating: summary.averageRating,
         ratingCount: summary.ratingCount,
         topRated: summary.topRated.map((row) => ({ ...item(row), rating: row.rating ?? 0 })),
-        topCreators: summary.topCreators.slice(0, 3),
+        topCreators: summary.topCreators.slice(0, 3).map(({ name, count }) => ({ name, count })),
       }
     : null;
 

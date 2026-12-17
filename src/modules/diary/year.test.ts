@@ -127,9 +127,19 @@ describe("yearSummary", () => {
       ],
       "2026",
     );
-    expect(summary?.topCreators).toEqual([
+    expect(summary?.topCreators.map(({ name, count }) => ({ name, count }))).toEqual([
       { name: "Agnès Varda", count: 2 },
       { name: "Andrei Tarkovsky", count: 2 },
+    ]);
+  });
+
+  it("lists a name's items once each, latest watch, in the year's order", () => {
+    const later = row("a", "2026-08-10", { creators: ["Andrei Tarkovsky"], rewatch: true, rating: 9 });
+    const other = row("b", "2026-03-10", { creators: ["Andrei Tarkovsky"] });
+    const summary = yearSummary([row("a", "2026-01-10", { creators: ["Andrei Tarkovsky"] }), later, other, row("c", "2025-05-01", { creators: ["Andrei Tarkovsky"] })], "2026");
+    expect(summary?.topCreators[0].works).toEqual([
+      { row: other, times: 1 },
+      { row: later, times: 2 },
     ]);
   });
 

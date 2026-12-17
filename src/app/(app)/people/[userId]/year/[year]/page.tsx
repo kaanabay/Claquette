@@ -1,4 +1,4 @@
-import { CalendarDays, Download, Info } from "lucide-react";
+import { CalendarDays, ChevronRight, Download, Info } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -173,9 +173,26 @@ async function YearInReview({ params, searchParams }: Pick<Props, "params" | "se
               <SectionTitle>{isSelf ? "En çok bitirdiğin isimler" : "En çok bitirdiği isimler"}</SectionTitle>
               <ol className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
                 {summary.topCreators.map((creator) => (
-                  <li key={creator.name} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <span className="min-w-0 font-medium">{creator.name}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">{`${creator.count} öge`}</span>
+                  <li key={creator.name}>
+                    {/* A disclosure: the name opens its items of the year. */}
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
+                        <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+                          {creator.name}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{`${creator.count} öge`}</span>
+                      </summary>
+                      <ol className="grid grid-cols-1 gap-3 px-3 pt-1 pb-3 md:grid-cols-2">
+                        {creator.works.map(({ row, times }) => (
+                          <li key={row.media.id}>
+                            <YearItem row={row} holding={holding[row.media.id] ?? []}>
+                              {times > 1 ? <span>{`Bu yıl ${times} kez`}</span> : null}
+                            </YearItem>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
                   </li>
                 ))}
               </ol>
